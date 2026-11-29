@@ -156,3 +156,21 @@ jobs:
           } > evitem.txt
           cat evitem.txt
           echo "::notice title=event-item::$(tr -c '[:print:]' ' ' < evitem.txt | tr '%' ' ' | head -c 3800)"
+      # 搜索页的三个新接口：返回结构
+      - name: 搜索新接口
+        run: |
+          r() { curl -s -m 30 "http://127.0.0.1:19800$1"; }
+          g() { jq -c '{code, top: (keys), data: (.data | if type == "object" then (keys | .[0:10]) elif type == "array" then ["array", length] else type end), sample: (.data | tostring | .[0:420])}' 2>/dev/null | head -c 1100; }
+          {
+            echo "suggest_mobile: $(r '/search/suggest/mobile?keyword=%E6%B5%B7%E9%98%94' | g)"
+            echo "suggest_mobile(keywords别名): $(r '/search/suggest/mobile?keywords=%E6%B5%B7%E9%98%94' | jq -c '{code, same: (.data | tostring | length)}' 2>/dev/null | head -c 200)"
+            echo "song_list_page: $(r '/search/song/list/page?keywords=%E5%A6%82%E6%9E%9C%E5%91%A2&limit=2' | g)"
+            echo "lyric: $(r '/search/lyric?keywords=%E6%99%B4%E5%A4%A9&limit=2' | g)"
+          } > search3.txt
+          cat search3.txt
+          n=0
+          while IFS= read -r line; do
+            n=$((n+1))
+            echo "::notice title=search3-$n::$(printf '%s' "$line" | tr -c '[:print:]' ' ' | tr '%' ' ' | head -c 1500)"
+          done < search3.txt
+

@@ -73,6 +73,9 @@ jobs:
             cmp search_hot_detail "/search/hot/detail" '{code, n:(.data|length)}'
             cmp search_multimatch "/search/multimatch?keywords=%E5%91%A8%E6%9D%B0%E4%BC%A6" '{code, rk:(.result|keys)}'
             cmp scrobble "/scrobble?id=347230&sourceid=3778678&time=30" '{code, data, details: (.details|keys)}'
+            cmp suggest_mobile "/search/suggest/mobile?keyword=%E6%B5%B7%E9%98%94" '{code, k:(keys)}'
+            cmp song_list_page "/search/song/list/page?keywords=%E5%A6%82%E6%9E%9C%E5%91%A2&limit=2" '{code, k:(keys)}'
+            cmp search_lyric "/search/lyric?keywords=%E6%99%B4%E5%A4%A9&limit=2" '{code, k:(keys)}'
             # 「关注」页：动态流、公开用户的动态、话题
             cmp event "/event" '{code, msg}'
             cmp user_event "/user/event?uid=32953014&limit=2" '{code, more, n:(.events|length)}'
