@@ -67,7 +67,7 @@ routes (sign-in, claiming, follow, edit profile, playlist create/import) are int
 [docs/profile-api.md](docs/profile-api.md).
 
 Playback and search endpoints: `scrobble` (listening report, sent as startplay + play like upstream) and the search set
-(`cloudsearch`, `search/default`, `search/hot/detail`, `search/multimatch`): ported; request verified in tests, response
+(`cloudsearch`, `search/default`, `search/hot/detail`, `search/multimatch`, `search/suggest/mobile`, `search/song/list/page`, `search/lyric`): ported; request verified in tests, response
 structure and parity with upstream checked live as a guest. See [docs/search-scrobble-api.md](docs/search-scrobble-api.md).
 
 Follow page endpoints (`event` feed, `user/event`, `user/follow/mixed`, `comment/event`, `event/search`, hot topics) plus the page's

@@ -78,7 +78,7 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 详见 [docs/profile-api.md](docs/profile-api.md)。
 
 播放和搜索用到的接口：`scrobble`（听歌打点，和上游一样分 startplay + play 两步上报）和搜索一套（`cloudsearch`、
-`search/default`、`search/hot/detail`、`search/multimatch`）：已移植，请求由测试核对，返回结构并与上游的对比用游客身份联网检查过。
+`search/default`、`search/hot/detail`、`search/multimatch`、`search/suggest/mobile`、`search/song/list/page`、`search/lyric`）：已移植，请求由测试核对，返回结构并与上游的对比用游客身份联网检查过。
 详见 [docs/search-scrobble-api.md](docs/search-scrobble-api.md)。
 
 「关注」页用到的接口（`event` 动态流、`user/event`、`user/follow/mixed`、`comment/event`、`event/search`、热门话题），

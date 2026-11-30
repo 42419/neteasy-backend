@@ -81,11 +81,36 @@ GET /search/multimatch?keywords=<关键词>
 `result.orders` 是命中的卡片类型列表，比如搜「周杰伦」返回 `["artist"]`，对应 `result.artist`；
 搜普通歌名时 `orders` 为空，说明没有综合卡片，直接显示结果列表即可。
 
+### 搜索页的三个接口（来自 api-enhanced 的 `search_*` 模块）
+
+这三个接口的路径、加密方式、参数和默认值都**逐行取自 api-enhanced 源码**（`module/search_suggest_mobile.js`、`search_song_list_page.js`、`search_lyric.js`），
+并由 CI 里的「对照上游」任务检查；你给的参考文档只决定了要加哪些接口。关键词都用 `keyword`，也认 `keywords`；没传时发空字符串。
+
+| 接口 | 参数 | 用在哪 |
+|---|---|---|
+| `/search/suggest/mobile` | `keyword` | 输入时的联想列表（带「听过」「热搜」「词」标签） |
+| `/search/song/list/page` | `keyword`、`limit`（默认 30）、`offset`（默认 0）、`scene`（默认 `normal`） | 搜索结果「单曲」标签页 |
+| `/search/lyric` | `keyword`、`limit`（默认 30）、`offset`（默认 0） | 搜索结果「歌词」标签页 |
+
+已验证的返回结构（游客身份，真实服务器；和上游 Node 版在同一台机器上对比，字段一致）：
+
+**`/search/suggest/mobile`**：`data` 里有 `suggests[]`、`recs`、`recTitle`、`demote`。`suggests[i]` 的字段：`keyword`、`highLightInfo`、`iconUrl`、
+`tag`、`tagUrl`、`resourceType`、`resourceId`、`resourceName`、`showText`、`alg`。
+其中 **`highLightInfo` 是一个 JSON 字符串，要再解析一次**，得到 `[{ "text": "...", "highLighted": true|false }, ...]`，用来渲染命中高亮。
+
+**`/search/song/list/page`**：`data` 里有 `resources[]`、`totalCount`、`hasMore`、`hlWords`、`noResultInfo`、`searchQcReminder`、`tagSelectSongTagInfoDetails`、`sceneTransmissionInfo`，外层还有 `trp`。
+`resources[i]`：`resourceType`（`song`）、`resourceId`、`resourceName`、`baseInfo.simpleSongData`（歌曲：`id`、`name`、`ar[]`、`al`、`alia`、`fee`、`pop` 等）。
+翻页：`hasMore` 为 true 时把 `offset` 加上 `limit`。
+
+**`/search/lyric`**：`data` 里有 `resources[]`、`totalCount`、`more`、`moreText`、`searchResultExtDTO`、`searchQcReminder`、`sceneTransmissionInfo`。
+`resources[i].song` 是歌曲（字段同上）。**命中的歌词片段放在 `resources[i]` 的哪个字段里，我没有看清**（返回太长被截断了），
+你做到「歌词」标签页时，把一条 `resources[i]` 发给我对一下。
+
 ### 已有的搜索相关接口
 
 `/search/suggest?keywords=`（输入时的联想）和 `/search/hot`（简版热搜）保持不变。
 
 ## 3. 缓存
 
-`cloudsearch`、`search/default`、`search/hot/detail`、`search/multimatch` 都是读接口，后端缓存 2 分钟（按参数区分）。
+`cloudsearch`、`search/default`、`search/hot/detail`、`search/multimatch`、`search/suggest/mobile`、`search/song/list/page`、`search/lyric` 都是读接口，后端缓存 2 分钟（按参数区分）。
 `/scrobble` 不缓存。
