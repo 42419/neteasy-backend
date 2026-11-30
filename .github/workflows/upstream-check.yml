@@ -30,3 +30,9 @@ jobs:
           (cd "$RUNNER_TEMP/v" && npm init -y >/dev/null && npm i --no-audit --no-fund crypto-js node-forge >/dev/null)
           node scripts/gen_vectors.js "$RUNNER_TEMP/v/util/crypto.js"
       - run: cargo test --test crypto_vectors
+      # 同时检查路由、请求路径、加密方式有没有和最新的上游不一致（上游改名、改路径时会在这里发现）
+      - name: 对照最新上游的路由和请求路径
+        run: |
+          cargo build --bin neteasy-backend
+          python3 scripts/check_upstream_parity.py "$RUNNER_TEMP/up" target/debug/neteasy-backend
+

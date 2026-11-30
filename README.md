@@ -22,6 +22,14 @@ replaces the embedded `nodejs-mobile` backend (no JS runtime, no module-loading 
 
 Tracked upstream version: api-enhanced 4.41.1 (`75bf2e5`).
 
+## Convention: upstream is the source of truth
+
+Routes, request paths, crypto modes and parameters follow the api-enhanced source, never a screenshot or another document
+(those only decide *which* endpoints to add). `scripts/check_upstream_parity.py` enforces it: every ported module must exist
+upstream, its route must follow upstream's `getModulesDefinitions` rule (including the `special` table), and every request path
+and crypto mode it uses must appear in the upstream module. CI runs it on every push (job `parity`) and weekly against the latest
+upstream. Intentional differences go in `KNOWN_DIFFERENCES` in that script, with a reason.
+
 ## Verification
 
 `scripts/gen_vectors.js` runs upstream `util/crypto.js` with injected randomness and writes

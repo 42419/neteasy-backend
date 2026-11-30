@@ -22,6 +22,19 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets
 
+  # 约定：路由、请求路径、加密方式一律以 api-enhanced 源码为准，不能照截图或别的文档写。
+  # 这个任务对照最新的上游源码逐个模块检查，凭空写出上游没有的东西就会失败。
+  parity:
+    name: 对照上游 api-enhanced
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: git clone --depth 1 https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced.git "$RUNNER_TEMP/upstream"
+      - run: cargo build --bin neteasy-backend
+      - run: python3 scripts/check_upstream_parity.py "$RUNNER_TEMP/upstream" target/debug/neteasy-backend
+
   android:
     name: android cdylib (jniLibs)
     runs-on: ubuntu-latest
