@@ -12,6 +12,22 @@ pub type ModuleFuture<'a> = Pin<Box<dyn Future<Output = AnswerResult> + Send + '
 /// 上游的模块约定：`(query, request) => Promise<{ status, body, cookie }>`。
 pub type ModuleFn = for<'a> fn(Query, &'a Request) -> ModuleFuture<'a>;
 
+/// 上游 `server.js` 里传给 `getModulesDefinitions` 的 `special` 表：这几个模块的路由保留下划线，
+/// 不按「文件名里的 `_` 换成 `/`」的通用规则生成。
+const SPECIAL_ROUTES: &[(&str, &str)] = &[
+    ("daily_signin", "/daily_signin"),
+    ("fm_trash", "/fm_trash"),
+    ("personal_fm", "/personal_fm"),
+];
+
+/// 模块标识符 → 路由，规则与上游 `getModulesDefinitions` 完全一致。
+fn route_of(name: &str) -> String {
+    match SPECIAL_ROUTES.iter().find(|(n, _)| *n == name) {
+        Some((_, route)) => route.to_string(),
+        None => format!("/{}", name.replace('_', "/")),
+    }
+}
+
 macro_rules! modules {
     ($($name:ident),* $(,)?) => {
         $(
@@ -24,7 +40,7 @@ macro_rules! modules {
             vec![
                 $((
                     stringify!($name),
-                    format!("/{}", stringify!($name).replace('_', "/")),
+                    route_of(stringify!($name)),
                     {
                         fn call<'a>(q: Query, r: &'a Request) -> ModuleFuture<'a> {
                             Box::pin($name::handle(q, r))
@@ -1114,6 +1130,17 @@ mod tests {
             assert_eq!(path, want_path, "{route}: 请求路径/加密方式不对");
             assert_eq!(data, want_data, "{route}: 请求参数不对");
         }
+    }
+
+    #[test]
+    fn route_rule_matches_upstream_including_the_special_table() {
+        assert_eq!(route_of("song_url_v1"), "/song/url/v1");
+        assert_eq!(route_of("daily_signin"), "/daily_signin");
+        assert_eq!(route_of("personal_fm"), "/personal_fm");
+        assert_eq!(
+            route_of("digitalAlbum_purchased"),
+            "/digitalAlbum/purchased"
+        );
     }
 
     #[test]

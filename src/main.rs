@@ -36,6 +36,13 @@ async fn main() -> std::io::Result<()> {
                     .unwrap_or(opts.cache_ttl_secs)
             }
             "--no-cache" => opts.cache_ttl_secs = 0,
+            // 打印所有已注册的路由（`模块标识符 路由`，每行一个）后退出；CI 用它对照上游检查
+            "--list-routes" => {
+                for (id, route, _) in neteasy_backend::module::registry() {
+                    println!("{id} {route}");
+                }
+                return Ok(());
+            }
             // 一律用随机中国 IP 填充 X-Real-IP（境外网络使用时开启）
             "--random-cn-ip" => opts.random_cn_ip = true,
             "-h" | "--help" => {
