@@ -103,6 +103,7 @@ modules! {
     playlist_hot,
     playlist_mylike,
     playlist_track_all,
+    playlist_tracks,
     playmode_intelligence_list,
     program_recommend,
     recent_listen_list,
@@ -127,8 +128,11 @@ modules! {
     search_suggest,
     search_suggest_mobile,
     signin_progress,
+    song_chorus,
+    song_creators,
     song_detail,
     song_purchased,
+    song_red_count,
     song_url_v1,
     style_artist,
     style_detail,
@@ -200,9 +204,25 @@ mod tests {
         route: &str,
         params: &[(&str, &str)],
     ) -> Vec<crate::test_support::Captured> {
+        let (captured, result) = run_module_with(route, params, vec![r#"{"code":200}"#]).await;
+        if let Err(e) = result {
+            panic!("{route} 返回错误: {}", e.body);
+        }
+        captured
+    }
+
+    /// 同 [`run_module`]，但可以指定假服务依次返回的内容，并返回模块自己的结果（不会因为出错而 panic）。
+    async fn run_module_with(
+        route: &str,
+        params: &[(&str, &str)],
+        responses: Vec<&'static str>,
+    ) -> (
+        Vec<crate::test_support::Captured>,
+        crate::util::request::AnswerResult,
+    ) {
         // 固定 weapi 的随机密钥，才能解密 params
         TEST_SECRET.with(|c| c.set(Some(SECRET)));
-        let (port, seen) = fake_netease(vec![r#"{"code":200}"#]);
+        let (port, seen) = fake_netease(responses);
         let dir = std::env::temp_dir().join(format!("neteasy-mod-{}", rand::random::<u32>()));
         let request = Request::new(dir);
         request.mark_ready();
@@ -230,11 +250,9 @@ mod tests {
             .into_iter()
             .find(|(_, r, _)| r == route)
             .expect("路由没有注册");
-        handler(query, &request)
-            .await
-            .unwrap_or_else(|e| panic!("{route} 返回错误: {}", e.body));
+        let result = handler(query, &request).await;
         let captured = seen.lock().unwrap().clone();
-        captured
+        (captured, result)
     }
 
     /// 还原一个请求：返回 (请求路径, 解密后的请求数据)。
@@ -1114,6 +1132,117 @@ mod tests {
         }
     }
 
+    /// 播放页相关的接口（第一批）
+    #[allow(clippy::type_complexity)]
+    fn playback_cases() -> Vec<(
+        &'static str,
+        Vec<(&'static str, &'static str)>,
+        &'static str,
+        Value,
+    )> {
+        vec![
+            (
+                "/song/red/count",
+                vec![("id", "5")],
+                "/eapi/song/red/count",
+                json!({ "songId": "5" }),
+            ),
+            (
+                "/song/chorus",
+                vec![("id", "5")],
+                "/eapi/song/chorus",
+                json!({ "ids": "[\"5\"]" }),
+            ),
+            // id 没传时和 JS 的 JSON.stringify([undefined]) 一样是 "[null]"
+            (
+                "/song/chorus",
+                vec![],
+                "/eapi/song/chorus",
+                json!({ "ids": "[null]" }),
+            ),
+            (
+                "/song/creators",
+                vec![("id", "5")],
+                "/eapi/song/creators",
+                json!({ "songId": "5" }),
+            ),
+            (
+                "/playlist/tracks",
+                vec![("op", "add"), ("pid", "9"), ("tracks", "1,2")],
+                "/eapi/playlist/manipulate/tracks",
+                json!({ "op": "add", "pid": "9", "trackIds": "[\"1\",\"2\"]", "imme": "true" }),
+            ),
+        ]
+    }
+
+    #[tokio::test]
+    async fn playback_modules_send_the_expected_path_crypto_and_params() {
+        for (route, params, want_path, want_data) in playback_cases() {
+            let (path, data) = call(route, &params).await;
+            assert_eq!(path, want_path, "{route}: 请求路径/加密方式不对");
+            assert_eq!(data, want_data, "{route}: 请求参数不对");
+        }
+    }
+
+    #[tokio::test]
+    async fn playlist_tracks_success_keeps_the_nested_upstream_envelope() {
+        let (reqs, result) = run_module_with(
+            "/playlist/tracks",
+            &[("op", "add"), ("pid", "9"), ("tracks", "1")],
+            vec![r#"{"code":200,"count":1}"#],
+        )
+        .await;
+        assert_eq!(reqs.len(), 1);
+        let ans = result.expect("成功");
+        assert_eq!(ans.status, 200);
+        // 上游：body 是 { status, body, cookie }，网易云的返回在 body.body 里
+        assert_eq!(ans.body["status"], 200);
+        assert_eq!(ans.body["body"], json!({ "code": 200, "count": 1 }));
+        assert!(ans.body["cookie"].is_array());
+    }
+
+    #[tokio::test]
+    async fn playlist_tracks_retries_with_doubled_ids_on_512() {
+        let (reqs, result) = run_module_with(
+            "/playlist/tracks",
+            &[("op", "add"), ("pid", "9"), ("tracks", "1,2")],
+            vec![r#"{"code":512,"message":"已在歌单中"}"#, r#"{"code":200}"#],
+        )
+        .await;
+        assert_eq!(reqs.len(), 2, "512 之后应当再请求一次");
+        let ids = |i: usize| decode(&reqs[i]).1["trackIds"].as_str().unwrap().to_string();
+        assert_eq!(ids(0), r#"["1","2"]"#);
+        assert_eq!(ids(1), r#"["1","2","1","2"]"#, "重试时每个 id 重复一遍");
+        // 重试的结果原样返回（不再套那层嵌套）
+        assert_eq!(result.expect("重试成功").body["code"], 200);
+    }
+
+    #[tokio::test]
+    async fn playlist_tracks_other_errors_come_back_as_http_200_with_the_error_body() {
+        let (reqs, result) = run_module_with(
+            "/playlist/tracks",
+            &[("op", "add"), ("pid", "9"), ("tracks", "1")],
+            vec![r#"{"code":404,"message":"歌单不存在"}"#],
+        )
+        .await;
+        assert_eq!(reqs.len(), 1, "非 512 的错误不重试");
+        let ans = result.expect("上游把错误包成 200 返回");
+        assert_eq!(ans.status, 200);
+        assert_eq!(ans.body["code"], 404);
+    }
+
+    #[tokio::test]
+    async fn playlist_tracks_without_tracks_fails_like_upstream() {
+        let (reqs, result) = run_module_with(
+            "/playlist/tracks",
+            &[("op", "add"), ("pid", "9")],
+            vec![r#"{"code":200}"#],
+        )
+        .await;
+        assert!(reqs.is_empty(), "没传 tracks 不应该发请求");
+        assert!(result.is_err());
+    }
+
     #[tokio::test]
     async fn profile_modules_send_the_expected_path_crypto_and_params() {
         for (route, params, want_path, want_data) in profile_cases() {
@@ -1150,6 +1279,7 @@ mod tests {
             .into_iter()
             .chain(profile_cases())
             .chain(follow_cases())
+            .chain(playback_cases())
             .chain(apps_cases())
         {
             assert!(routes.contains(&route.to_string()), "{route} 没有注册");
