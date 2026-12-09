@@ -47,7 +47,7 @@ async fn main() -> std::io::Result<()> {
             "--random-cn-ip" => opts.random_cn_ip = true,
             "-h" | "--help" => {
                 println!(
-                    "neteasy-backend [--host 127.0.0.1] [--port 19800] [--data-dir ./data]\n                  [--cache-ttl 120 | --no-cache] [--random-cn-ip]"
+                    "neteasy-backend [--host 127.0.0.1] [--port 19800] [--data-dir ./data]\n                  [--cache-ttl 120 | --no-cache] [--random-cn-ip]\n\n  --port 0 表示由系统分配空闲端口（启动日志里会打印实际端口）"
                 );
                 return Ok(());
             }

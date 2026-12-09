@@ -259,6 +259,23 @@ mod tests {
         assert_eq!(err.kind(), std::io::ErrorKind::AddrInUse);
     }
 
+    /// 端口传 0 时两个实例可以同时存在：App 的 debug 包与 release 包各自起一份后端，
+    /// 固定端口会让后启动的那个绑定失败（也就是「后端起不来」的根源）。
+    #[test]
+    fn two_random_port_servers_can_coexist() {
+        let first = spawn_server(opts(0)).expect("第一个");
+        let second = spawn_server(opts(0)).expect("第二个");
+        assert_ne!(first.local_addr(), second.local_addr());
+        assert!(http_get(first.local_addr(), "/")
+            .expect("first")
+            .contains("neteasy-backend"));
+        assert!(http_get(second.local_addr(), "/")
+            .expect("second")
+            .contains("neteasy-backend"));
+        first.stop();
+        second.stop();
+    }
+
     #[test]
     fn dropping_the_handle_stops_the_server() {
         let handle = spawn_server(opts(0)).expect("start");
