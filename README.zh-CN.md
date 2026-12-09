@@ -4,8 +4,10 @@
 
 [neteasy](https://github.com/42419/neteasy) Android 应用所用接口的 Rust 移植版，上游为
 [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（下称 api-enhanced）。
-对外仍然是 `127.0.0.1:19800` 上的同一套 HTTP 接口，所以 App 里的 `ApiClient` 无需改动；
-用它替换内嵌的 `nodejs-mobile` 后端，不再有 JS 运行时，也没有模块加载带来的启动开销。
+对外仍然是同一套 HTTP 接口，所以 App 里的 `ApiClient` 无需改动；JNI 入口按 `port = 0` 启动，
+由系统分配空闲端口并回传——固定端口只要被别的进程占住（旧版残留、并存的另一个安装包、别的应用），
+后端就绑不上，App 直接不可用。用它替换内嵌的 `nodejs-mobile` 后端，不再有 JS 运行时，
+也没有模块加载带来的启动开销。
 
 ## 目录结构（与 api-enhanced 一一对应）
 
@@ -122,7 +124,8 @@ JNI：`RustBackend.start(dataDir, port)`、`RustBackend.stop()`、`RustBackend.i
 在同一台 runner 上与上游 api-enhanced 做的联网 A/B 对照（`compare.yml`）：游客注册、`/song/url/v1`、
 `/playlist/track/all`、`/login/status`、`/song/detail` 结果一致，单次调用延迟 0~2 秒。
 
-本地运行：`cargo run -- --port 19800 --data-dir ./data`。
+本地运行：`cargo run -- --port 19800 --data-dir ./data`（`--port 0` 由系统分配空闲端口，
+实际端口见启动日志）。
 
 ## 许可
 

@@ -4,8 +4,10 @@ English | [简体中文](README.zh-CN.md)
 
 Rust port of the [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)
 (api-enhanced) endpoints used by the [neteasy](https://github.com/42419/neteasy) Android app.
-Serves the same HTTP interface on `127.0.0.1:19800` so the app's `ApiClient` keeps working unchanged;
-replaces the embedded `nodejs-mobile` backend (no JS runtime, no module-loading startup cost).
+Exposes the same HTTP interface so the app's `ApiClient` keeps working; the JNI entry point binds
+an OS-assigned free port (`port = 0`) and returns it — with a fixed port, anything already holding it
+(a leftover instance, another installed build, an unrelated app) makes the bind fail and the app
+unusable. Replaces the embedded `nodejs-mobile` backend (no JS runtime, no module-loading startup cost).
 
 ## Layout (mirrors api-enhanced)
 
@@ -116,7 +118,8 @@ and waits for the thread. JNI: `RustBackend.start(dataDir, port)`, `RustBackend.
 Live A/B check (`compare.yml`) against upstream api-enhanced on the same runner: guest registration, `/song/url/v1`,
 `/playlist/track/all`, `/login/status`, `/song/detail` all agree; latency 0-2 s per call.
 
-Run locally: `cargo run -- --port 19800 --data-dir ./data`.
+Run locally: `cargo run -- --port 19800 --data-dir ./data` (pass `--port 0` to let the OS pick a free
+port; the actual one is printed on startup).
 
 ## License
 

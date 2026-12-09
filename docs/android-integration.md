@@ -2,9 +2,11 @@
 
 [中文在下方 / Chinese below](#中文)
 
-The backend ships as `libneteasy_backend.so` (one per ABI). It exposes three JNI functions (`start`, `stop`,
-`isRunning`) and serves the same HTTP API on `127.0.0.1:19800`, so `ApiClient` and the OkHttp cookie jar keep
-working unchanged.
+The backend ships as `libneteasy_backend.so` (one per ABI). It exposes four JNI functions (`start`, `port`,
+`stop`, `isRunning`) and serves the same HTTP API on a locally bound port. `start` takes the port as a
+parameter: pass `0` and the OS assigns a free one, which `start` returns. That is what the app does — with a
+fixed port, any process already holding it (a leftover instance, another installed build, an unrelated app)
+makes the bind fail and the whole app unusable.
 
 ## 1. Get the libraries
 
@@ -26,8 +28,14 @@ package top.yunov.neteasy
 object RustBackend {
     init { System.loadLibrary("neteasy_backend") }
 
-    /** Returns true once the port is bound and connectable; false if it was already running or the bind failed. */
-    @JvmStatic external fun start(dataDir: String, port: Int): Boolean
+    /**
+     * Returns the actual listening port, or 0 on failure. Pass 0 as `port` to let the OS
+     * assign a free one; returns the current port when the server is already running.
+     */
+    @JvmStatic external fun start(dataDir: String, port: Int): Int
+
+    /** Current listening port, 0 when not running. */
+    @JvmStatic external fun port(): Int
 
     /** Stops the backend and waits for its thread; start() can be called again afterwards. */
     @JvmStatic external fun stop(): Boolean
@@ -45,13 +53,15 @@ override fun onCreate() {
     super.onCreate()
     startAsForeground()
     // device id / xeapi key / guest token are cached here, so warm starts are instant
-    RustBackend.start(File(filesDir, "neteasy-backend").absolutePath, 19800)
+    // 0 = let the OS pick a free port; the returned value is the one to talk to
+    val port = RustBackend.start(File(filesDir, "neteasy-backend").absolutePath, 0)
 }
 ```
 
 No more `assets/nodejs-project`, no APK-update copy, no `libnode`, no `native-lib.cpp` / `CMakeLists.txt`,
 no pnpm/patch Gradle tasks. `start` only returns after the listening socket is bound (at most a few ms), so the
 connection-refused retry loop in `ApiClient` is no longer needed on cold start (it is harmless if kept).
+The caller has to hand the returned port to the client code — it is no longer a constant.
 
 ## 4. Notes
 
@@ -63,8 +73,10 @@ connection-refused retry loop in `ApiClient` is no longer needed on cold start (
 
 ## 中文
 
-后端以 `libneteasy_backend.so`（每个 ABI 一份）交付，导出三个 JNI 函数（`start` / `stop` / `isRunning`），
-对外仍是 `127.0.0.1:19800` 的同一套 HTTP 接口，所以 `ApiClient` 和 OkHttp 的 CookieJar 都不用改。
+后端以 `libneteasy_backend.so`（每个 ABI 一份）交付，导出四个 JNI 函数（`start` / `port` / `stop` /
+`isRunning`），对外是同一套 HTTP 接口。端口由 `start` 的参数决定：传 `0` 交给系统分配，函数返回实际
+监听端口。App 就是这么用的——固定端口只要被别的进程占住（旧版残留、并存的另一个安装包、别的应用），
+后端就绑不上，整个 App 不可用。
 
 ### 1. 拿到动态库
 
@@ -86,12 +98,13 @@ connection-refused retry loop in `ApiClient` is no longer needed on cold start (
 把 `NodeService` 里“复制 assets + `NodeJS.start(...)`”换成：
 
 ```kotlin
-RustBackend.start(File(filesDir, "neteasy-backend").absolutePath, 19800)
+// 0 = 由系统分配空闲端口，返回值就是该连的端口
+val port = RustBackend.start(File(filesDir, "neteasy-backend").absolutePath, 0)
 ```
 
 可以删掉：`assets/nodejs-project`、APK 更新时的复制逻辑、`libnode`、`native-lib.cpp` / `CMakeLists.txt`、
 pnpm 安装和补丁相关的 Gradle 任务。端口在第一次网络请求之前就已绑定，冷启动时 `ApiClient` 里“连接被拒绝就重试”的
-逻辑不再是必需的（保留也无害）。
+逻辑不再是必需的（保留也无害）。**端口不再是常量**：要把 `start` 的返回值交给请求层拼 baseUrl。
 
 ### 4. 说明
 
