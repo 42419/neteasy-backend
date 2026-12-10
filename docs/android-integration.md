@@ -68,6 +68,9 @@ The caller has to hand the returned port to the client code — it is no longer 
 - Logs go to logcat with tag `neteasy-backend`.
 - Posting comments (`/comment/add`) is out of scope and will not be implemented; fetching comments works. Everything else the app calls is ported.
 - Native method names are kept by the default R8 rules (`-keepclasseswithmembernames` for natives).
+- No foreground service is needed: the server runs on a plain thread inside the app process. The reference app
+  starts it from Dart through a `MethodChannel` and shows no persistent notification — a notification would not
+  keep the server alive anyway, since both end with the process.
 
 ---
 
@@ -111,3 +114,5 @@ pnpm 安装和补丁相关的 Gradle 任务。端口在第一次网络请求之�
 - 日志在 logcat，tag 为 `neteasy-backend`。
 - 发评论（`/comment/add`）不在范围内，不会实现；获取评论可用。App 用到的其余接口都已移植。
 - 默认的 R8 规则会保留 native 方法名，无需额外 keep。
+- **不需要前台服务**：后端跑在 App 进程的普通线程里。参考实现由 Dart 经 `MethodChannel` 启动它，
+  通知栏不挂常驻通知——那条通知也保不了活，进程一被回收后端照样结束。
