@@ -66,6 +66,7 @@ modules! {
     broadcast_channel_list,
     cloudsearch,
     comment_event,
+    comment_info_list,
     comment_like,
     comment_music,
     comment_new,
@@ -98,7 +99,9 @@ modules! {
     lyric_new,
     mlog_mycollect,
     music_first_listen_info,
+    mv_detail,
     mv_sublist,
+    mv_url,
     personalized,
     personalized_djprogram,
     personalized_newsong,
@@ -137,6 +140,7 @@ modules! {
     song_chorus,
     song_creators,
     song_detail,
+    song_download_url_v1,
     song_purchased,
     song_red_count,
     song_url_v1,
@@ -1247,6 +1251,63 @@ mod tests {
                 "/weapi/artist/unsub",
                 json!({ "artistId": "7", "artistIds": "[7]" }),
             ),
+            // MV、下载、批量评论数（第三批）
+            (
+                "/mv/detail",
+                vec![("mvid", "3")],
+                "/weapi/v1/mv/detail",
+                json!({ "id": "3" }),
+            ),
+            (
+                "/mv/url",
+                vec![("id", "3")],
+                "/weapi/song/enhance/play/mv/url",
+                json!({ "id": "3", "r": 1080 }),
+            ),
+            (
+                "/mv/url",
+                vec![("id", "3"), ("r", "720")],
+                "/weapi/song/enhance/play/mv/url",
+                json!({ "id": "3", "r": "720" }),
+            ),
+            (
+                "/song/download/url/v1",
+                vec![("id", "5"), ("level", "exhigh")],
+                "/eapi/song/enhance/download/url/v1",
+                json!({ "id": "5", "immerseType": "c51", "level": "exhigh" }),
+            ),
+            // level 没传时，字段不出现（JS 的 undefined）
+            (
+                "/song/download/url/v1",
+                vec![("id", "5")],
+                "/eapi/song/enhance/download/url/v1",
+                json!({ "id": "5", "immerseType": "c51" }),
+            ),
+            (
+                "/comment/info/list",
+                vec![("ids", "1, 2,,3")],
+                "/weapi/resource/commentInfo/list",
+                json!({ "resourceType": "4", "resourceIds": "[\"1\",\"2\",\"3\"]" }),
+            ),
+            (
+                "/comment/info/list",
+                vec![("id", "9"), ("type", "2")],
+                "/weapi/resource/commentInfo/list",
+                json!({ "resourceType": "0", "resourceIds": "[\"9\"]" }),
+            ),
+            (
+                "/comment/info/list",
+                vec![("id", "9"), ("type", "6")],
+                "/weapi/resource/commentInfo/list",
+                json!({ "resourceType": "2", "resourceIds": "[\"9\"]" }),
+            ),
+            // 不认识的类型：resourceType 字段不出现
+            (
+                "/comment/info/list",
+                vec![("id", "9"), ("type", "99")],
+                "/weapi/resource/commentInfo/list",
+                json!({ "resourceIds": "[\"9\"]" }),
+            ),
         ]
     }
 
@@ -1257,6 +1318,28 @@ mod tests {
             assert_eq!(path, want_path, "{route}: 请求路径/加密方式不对");
             assert_eq!(data, want_data, "{route}: 请求参数不对");
         }
+    }
+
+    #[tokio::test]
+    async fn song_download_vivid_switches_the_cookie_to_android() {
+        let vivid = run_module("/song/download/url/v1", &[("id", "5"), ("level", "vivid")]).await;
+        assert!(
+            vivid[0].cookie.contains("os=android"),
+            "cookie: {}",
+            vivid[0].cookie
+        );
+        assert!(
+            vivid[0].cookie.contains("appver=9.5.61"),
+            "cookie: {}",
+            vivid[0].cookie
+        );
+        // 其他音质不改 cookie
+        let normal = run_module("/song/download/url/v1", &[("id", "5"), ("level", "exhigh")]).await;
+        assert!(
+            !normal[0].cookie.contains("os=android"),
+            "cookie: {}",
+            normal[0].cookie
+        );
     }
 
     #[tokio::test]
