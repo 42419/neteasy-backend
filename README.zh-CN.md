@@ -29,6 +29,10 @@
 
 ## 约定：以上游为准
 
+> 原 api-enhanced 仓库因版权问题被警告并清空，现在的参照源码是 fork [42419/api-enhanced](https://github.com/42419/api-enhanced)
+>（切换时 `module/`、`server.js`、`util/config.json` 与原上游完全一致），CI 通过 `UPSTREAM_REPO` 读取它。
+> 原作者的署名和 MIT 声明仍保留在 `LICENSE` 和 `NOTICE` 里。
+
 路由、请求路径、加密方式和参数一律以 api-enhanced 的源码为准，不按截图或别的文档写（那些只用来决定「要加哪些接口」）。
 `scripts/check_upstream_parity.py` 把这条约定变成自动检查：每个已移植的模块在上游必须存在，路由必须符合上游 `getModulesDefinitions`
 的规则（包括 `special` 表），用到的每个请求路径和加密方式都必须在上游模块的源码里出现。CI 每次推送都会跑（任务 `parity`），
