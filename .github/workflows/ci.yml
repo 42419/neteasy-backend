@@ -6,6 +6,8 @@ on:
   pull_request:
 
 env:
+  # 参照源码：api-enhanced 的 fork（原仓库已被清空）。路由、请求路径、加密方式以它为准
+  UPSTREAM_REPO: 42419/api-enhanced
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -31,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: git clone --depth 1 https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced.git "$RUNNER_TEMP/upstream"
+      - run: git clone --depth 1 https://github.com/${UPSTREAM_REPO}.git "$RUNNER_TEMP/upstream"
       - run: cargo build --bin neteasy-backend
       - run: python3 scripts/check_upstream_parity.py "$RUNNER_TEMP/upstream" target/debug/neteasy-backend
 

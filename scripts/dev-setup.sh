@@ -15,7 +15,9 @@ if [ ! -x /tmp/mamba/envs/rust/bin/cargo ]; then
   /tmp/mm/bin/micromamba create -y -n rust -c conda-forge rust
   /tmp/mm/bin/micromamba clean -a -y >/dev/null 2>&1 || true   # 清掉下载缓存，省几个 G 磁盘
 fi
-[ -d "$WORK/api-enhanced" ] || git clone -q --depth 1 https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced.git "$WORK/api-enhanced"
+# 参照源码：api-enhanced 的 fork（原仓库已被清空）
+UPSTREAM_REPO="${UPSTREAM_REPO:-42419/api-enhanced}"
+[ -d "$WORK/api-enhanced" ] || git clone -q --depth 1 "https://github.com/${UPSTREAM_REPO}.git" "$WORK/api-enhanced"
 git -C "$WORK/api-enhanced" pull -q || true
 echo "工具链：$(/tmp/mamba/envs/rust/bin/cargo --version)"
 echo "用法：export PATH=/tmp/mamba/envs/rust/bin:\$PATH"

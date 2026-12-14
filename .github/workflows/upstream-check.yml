@@ -8,6 +8,8 @@ on:
   workflow_dispatch:
 
 env:
+  # 参照源码：api-enhanced 的 fork（原仓库已被清空）。路由、请求路径、加密方式以它为准
+  UPSTREAM_REPO: 42419/api-enhanced
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -22,7 +24,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Generate vectors from latest upstream
         run: |
-          git clone --depth 1 https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced.git "$RUNNER_TEMP/up"
+          git clone --depth 1 https://github.com/${UPSTREAM_REPO}.git "$RUNNER_TEMP/up"
           echo "::notice title=upstream::$(git -C "$RUNNER_TEMP/up" log -1 --format='%h %cs %s')"
           mkdir -p "$RUNNER_TEMP/v/util"
           cp "$RUNNER_TEMP/up/util/crypto.js" "$RUNNER_TEMP/v/util/crypto.js"

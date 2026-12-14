@@ -26,6 +26,10 @@ Tracked upstream version: api-enhanced 4.41.1 (`75bf2e5`).
 
 ## Convention: upstream is the source of truth
 
+> The original api-enhanced repository was emptied after a copyright warning. The reference source is now the fork
+> [42419/api-enhanced](https://github.com/42419/api-enhanced) (identical `module/`, `server.js` and `util/config.json` when switched); CI reads it
+> through `UPSTREAM_REPO`. Credit and the MIT notice for the original authors stay in `LICENSE` and `NOTICE`.
+
 Routes, request paths, crypto modes and parameters follow the api-enhanced source, never a screenshot or another document
 (those only decide *which* endpoints to add). `scripts/check_upstream_parity.py` enforces it: every ported module must exist
 upstream, its route must follow upstream's `getModulesDefinitions` rule (including the `special` table), and every request path
