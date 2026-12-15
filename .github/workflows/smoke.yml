@@ -173,4 +173,30 @@ jobs:
             n=$((n+1))
             echo "::notice title=search3-$n::$(printf '%s' "$line" | tr -c '[:print:]' ' ' | tr '%' ' ' | head -c 1500)"
           done < search3.txt
+      # 播放页相关的新接口（只读）：真实服务器上的返回结构。playlist/tracks 和 artist/sub 是写操作，不调用
+      - name: 播放页接口
+        run: |
+          r() { curl -s -m 30 "http://127.0.0.1:19800$1"; }
+          k() { jq -c '{code, k: (keys | map(select(. != "code")) | .[0:8])}' 2>/dev/null | head -c 260; }
+          {
+            echo "song_red_count: $(r '/song/red/count?id=347230' | jq -c '{code, data}' 2>/dev/null | head -c 200)"
+            echo "song_chorus: $(r '/song/chorus?id=347230' | k)"
+            echo "song_creators: $(r '/song/creators?id=347230' | k)"
+            echo "song_wiki_summary: $(r '/song/wiki/summary?id=347230' | jq -c '{code, data: (.data | if type == "object" then (keys | .[0:6]) else type end)}' 2>/dev/null | head -c 260)"
+            echo "music_first_listen_info: $(r '/music/first/listen/info?id=347230' | k)"
+            echo "simi_song: $(r '/simi/song?id=347230&limit=2' | jq -c '{code, n: (.songs | length), s0: (.songs[0] | {id, name, keys: (keys | .[0:8])})}' 2>/dev/null | head -c 300)"
+            echo "simi_playlist: $(r '/simi/playlist?id=347230&limit=2' | jq -c '{code, n: (.playlists | length), p0: (.playlists[0] | {id, name})}' 2>/dev/null | head -c 260)"
+            echo "comment_music: $(r '/comment/music?id=347230&limit=2' | jq -c '{code, total, more, hot: (.hotComments | length), n: (.comments | length), c0: (.comments[0] | keys | .[0:8])}' 2>/dev/null | head -c 320)"
+            echo "artist_detail: $(r '/artist/detail?id=11127' | jq -c '{code, data: (.data | if type == "object" then (keys | .[0:8]) else type end)}' 2>/dev/null | head -c 260)"
+            echo "mv_detail: $(r '/mv/detail?mvid=5436712' | jq -c '{code, k: (keys | map(select(. != "code")) | .[0:6]), d: (.data | if type == "object" then (keys | .[0:8]) else type end)}' 2>/dev/null | head -c 300)"
+            echo "mv_url: $(r '/mv/url?id=5436712' | jq -c '{code, d: (.data | if type == "object" then (keys | .[0:6]) else type end)}' 2>/dev/null | head -c 260)"
+            echo "song_download_url_v1: $(r '/song/download/url/v1?id=347230&level=standard' | jq -c '{code, d: (.data | if type == "object" then (keys | .[0:8]) else type end)}' 2>/dev/null | head -c 260)"
+            echo "comment_info_list: $(r '/comment/info/list?ids=347230,33894312&type=0' | jq -c '{code, k: (keys | map(select(. != "code")) | .[0:4]), d: (.data | if type == "array" then ["array", length, (.[0] | keys | .[0:6])] else type end)}' 2>/dev/null | head -c 300)"
+          } > playback.txt
+          cat playback.txt
+          n=0
+          while IFS= read -r line; do
+            n=$((n+1))
+            echo "::notice title=playback$n::$(printf '%s' "$line" | tr -c '[:print:]' ' ' | tr '%' ' ' | head -c 700)"
+          done < playback.txt
 
