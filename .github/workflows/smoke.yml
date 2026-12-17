@@ -199,4 +199,19 @@ jobs:
             n=$((n+1))
             echo "::notice title=playback$n::$(printf '%s' "$line" | tr -c '[:print:]' ' ' | tr '%' ' ' | head -c 700)"
           done < playback.txt
+      # MV 和下载：用搜索拿一个真实的 MV id 再调用（上一步用的 id 是我猜的，返回 404）
+      - name: MV 与下载接口
+        run: |
+          r() { curl -s -m 30 "http://127.0.0.1:19800$1"; }
+          MV=$(r '/cloudsearch?keywords=%E5%91%A8%E6%9D%B0%E4%BC%A6&type=1004&limit=1' | jq -r '.result.mvs[0].id // empty')
+          echo "搜到的 MV id: ${MV:-（没搜到）}"
+          {
+            echo "mv_id: ${MV:-none}"
+            echo "mv_detail: $(r "/mv/detail?mvid=$MV" | jq -c '{code, k: (keys | map(select(. != "code")) | .[0:4]), d: (.data | if type == "object" then (keys | .[0:10]) else type end)}' 2>/dev/null | head -c 400)"
+            echo "mv_url: $(r "/mv/url?id=$MV" | jq -c '{code, d: (.data | if type == "object" then (keys | .[0:8]) else type end)}' 2>/dev/null | head -c 300)"
+            echo "song_download_url_v1: $(r '/song/download/url/v1?id=347230&level=standard' | jq -c '{code, msg: (.msg // .message), d: (.data | if type == "object" then (keys | .[0:8]) else type end)}' 2>/dev/null | head -c 300)"
+            echo "comment_info_list: $(r '/comment/info/list?ids=347230,33894312&type=0' | jq -c '{code, d: (.data | if type == "array" then ["array", length, (.[0] | keys | .[0:8])] else type end)}' 2>/dev/null | head -c 300)"
+          } > mv.txt
+          cat mv.txt
+          echo "::notice title=mv-download::$(tr -c '[:print:]' ' ' < mv.txt | tr '%' ' ' | head -c 3000)"
 

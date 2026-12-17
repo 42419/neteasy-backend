@@ -86,6 +86,15 @@ const CACHEABLE_ROUTES: &[&str] = &[
     "/hot/topic",
     "/topic/detail",
     "/topic/detail/event/hot",
+    // 播放页：歌曲的公共信息。不缓存的：artist/detail（含「是否已关注」，关注后要立刻变）、comment/music（点赞状态）、
+    // mv/url 和 song/download/url/v1（地址会过期）、music/first/listen/info（个人数据）、两个写操作
+    "/song/red/count",
+    "/song/chorus",
+    "/song/creators",
+    "/song/wiki/summary",
+    "/simi/song",
+    "/simi/playlist",
+    "/mv/detail",
     "/broadcast/category/region/get",
     "/broadcast/channel/list",
 ];
@@ -469,6 +478,19 @@ mod tests {
             "/register/anonimous",
         ] {
             assert!(!c.cacheable(p), "{p} 不应缓存");
+        }
+        for p in [
+            "/artist/detail",
+            "/artist/sub",
+            "/playlist/tracks",
+            "/comment/music",
+            "/mv/url",
+            "/song/download/url/v1",
+        ] {
+            assert!(!c.cacheable(p), "{p} 不应缓存");
+        }
+        for p in ["/song/red/count", "/simi/song", "/song/wiki/summary"] {
+            assert!(c.cacheable(p), "{p}");
         }
         assert!(
             !ResponseCache::new(Duration::ZERO).cacheable("/banner"),
