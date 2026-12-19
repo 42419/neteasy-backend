@@ -80,6 +80,11 @@ Follow page endpoints (`event` feed, `user/event`, `user/follow/mixed`, `comment
 own actions `follow` and `resource/like`: ported; request verified in tests, feed item structure checked live with a public user.
 Forwarding, deleting, privacy and sharing of events are intentionally not ported. See [docs/follow-api.md](docs/follow-api.md).
 
+Playback page endpoints (`song/red/count`, `song/chorus`, `song/creators`, `playlist/tracks`, `song/wiki/summary`, `music/first/listen/info`,
+`simi/song`, `simi/playlist`, `comment/music`, `artist/detail`, `artist/sub`, `mv/detail`, `mv/url`, `song/download/url/v1`, `comment/info/list`):
+ported from the reference source module by module; request verified in tests, read routes checked live as a guest and against the
+Node version. `playlist/tracks` and `artist/sub` are writes. See [docs/playback-api.md](docs/playback-api.md).
+
 Also ported (as upstream routes): `/register/anonimous`, `/register/xeapikey` (used by the bootstrap).
 
 Not ported (unused by the app): everything else in upstream `module/`.
