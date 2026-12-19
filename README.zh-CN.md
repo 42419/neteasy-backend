@@ -91,6 +91,11 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 以及这个页面自己的两个操作 `follow`（关注 / 取关）和 `resource/like`（点赞）：已移植，请求由测试核对，动态条目的结构用公开用户联网检查过。
 动态的转发、删除、改隐私和分享有意没有移植。详见 [docs/follow-api.md](docs/follow-api.md)。
 
+播放页相关的接口（`song/red/count`、`song/chorus`、`song/creators`、`playlist/tracks`、`song/wiki/summary`、`music/first/listen/info`、
+`simi/song`、`simi/playlist`、`comment/music`、`artist/detail`、`artist/sub`、`mv/detail`、`mv/url`、`song/download/url/v1`、`comment/info/list`）：
+逐个模块取自参照源码；请求由测试核对，读接口用游客身份联网检查过并和 Node 版对比。`playlist/tracks` 和 `artist/sub` 是写操作。
+详见 [docs/playback-api.md](docs/playback-api.md)。
+
 另外按上游路由移植了 `/register/anonimous`、`/register/xeapikey`（启动初始化要用）。
 
 未移植（App 没用到）：上游 `module/` 里的其余全部接口。
