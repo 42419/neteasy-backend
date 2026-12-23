@@ -19,5 +19,14 @@ fi
 UPSTREAM_REPO="${UPSTREAM_REPO:-42419/api-enhanced}"
 [ -d "$WORK/api-enhanced" ] || git clone -q --depth 1 "https://github.com/${UPSTREAM_REPO}.git" "$WORK/api-enhanced"
 git -C "$WORK/api-enhanced" pull -q || true
+# GitHub CLI：用 `gh run watch <id> --exit-status` 监听 CI / 发布任务，结束时立刻返回，不要用固定时长的 sleep 去猜。
+# 版本固定（不依赖会限流的匿名 API）；认证用环境变量 GH_TOKEN，脚本里不保存任何令牌。
+GH_VERSION=2.108.0
+if [ ! -x /tmp/ghx/bin/gh ]; then
+  mkdir -p /tmp/ghx
+  curl -sL -o /tmp/gh.tgz "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz"
+  tar -xzf /tmp/gh.tgz -C /tmp/ghx --strip-components=1
+fi
+
 echo "工具链：$(/tmp/mamba/envs/rust/bin/cargo --version)"
-echo "用法：export PATH=/tmp/mamba/envs/rust/bin:\$PATH"
+echo "用法：export PATH=/tmp/mamba/envs/rust/bin:/tmp/ghx/bin:\$PATH"
