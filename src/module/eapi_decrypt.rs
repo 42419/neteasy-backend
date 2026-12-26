@@ -1,0 +1,29 @@
+//! 移植自 NeteaseCloudMusicApi 的 `module/eapi_decrypt.js`。
+use crate::util::crypto::{eapi_req_decrypt, eapi_res_decrypt};
+use crate::util::index::Query;
+use crate::util::request::{Answer, AnswerResult, Request};
+use serde_json::{Value, json};
+
+pub async fn handle(query: Query, _request: &Request) -> AnswerResult {
+    let Some(hex_string) = query.get("hexString").filter(|s| !s.is_empty()) else {
+        return Ok(Answer::new(
+            400,
+            json!({ "code": 400, "message": "hex string is required" }),
+            vec![],
+        ));
+    };
+    let is_req = query.get("isReq") != Some("false");
+    let pure: String = hex_string.chars().filter(|c| !c.is_whitespace()).collect();
+    if is_req {
+        match eapi_req_decrypt(&pure) {
+            Ok(v) => Ok(Answer::new(200, json!({ "code": 200, "data": v }), vec![])),
+            Err(_) => Err(Answer::new(404, Value::Null, vec![])),
+        }
+    } else {
+        let value = hex::decode(&pure)
+            .ok()
+            .and_then(|bytes| eapi_res_decrypt(&bytes, false).ok())
+            .unwrap_or(Value::Null);
+        Ok(Answer::new(200, json!({ "code": 200, "data": value }), vec![]))
+    }
+}

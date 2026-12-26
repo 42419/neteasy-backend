@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/search_song_list_page.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/search_song_list_page.js`。
 //! 搜索结果「单曲」标签页的数据（带标签、命中高亮）。关键词用 `keyword`，也认 `keywords`。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

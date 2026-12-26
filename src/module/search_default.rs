@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/search_default.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/search_default.js`。
 //! 搜索框里的默认搜索词。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

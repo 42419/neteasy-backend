@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_tracks.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_tracks.js`。
 //! 往歌单里添加 / 删除歌曲（写操作）：`op` 是 `add` 或 `del`，`pid` 是歌单 id，`tracks` 是逗号分隔的歌曲 id。
 //!
 //! 与上游一致的两个特点：

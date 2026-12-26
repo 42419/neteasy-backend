@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_creators.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_creators.js`。
 //! 歌曲的创作者（作曲、作词等）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playmode_intelligence_list.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playmode_intelligence_list.js`。
 //! 心动模式：根据当前歌曲和歌单推荐接下来播放的歌曲。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

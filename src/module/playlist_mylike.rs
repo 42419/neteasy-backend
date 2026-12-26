@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_mylike.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_mylike.js`。
 //! 赞过的歌单 / 视频（「收藏和赞」）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

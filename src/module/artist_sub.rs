@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/artist_sub.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/artist_sub.js`。
 //! 收藏 / 取消收藏艺人（写操作）：`t=1` 收藏，其他值取消；`id` 是艺人 id。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/event.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/event.js`。
 //! 关注的人的动态流（「关注」页的主体）。翻页时把上一页返回的 `lasttime` 带回来。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

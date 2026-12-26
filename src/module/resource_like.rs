@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/resource_like.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/resource_like.js`。
 //! 给资源点赞 / 取消点赞（动态、MV、歌单等）：`t=1` 点赞，其他值取消。
 //! `type` 是资源类型（见 `util/config.rs` 的 `resource_type`），`id` 是资源 id；
 //! 点赞动态时 `type=6`，并且要传动态自己的 `threadId`。这是写操作。

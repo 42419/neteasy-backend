@@ -3,13 +3,13 @@
 [English](README.md) | 简体中文
 
 [neteasy](https://github.com/42419/neteasy) Android 应用所用接口的 Rust 移植版，上游为
-[NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（下称 api-enhanced）。
+[NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi)（下称 NeteaseCloudMusicApi）。
 对外仍然是同一套 HTTP 接口，所以 App 里的 `ApiClient` 无需改动；JNI 入口按 `port = 0` 启动，
 由系统分配空闲端口并回传——固定端口只要被别的进程占住（旧版残留、并存的另一个安装包、别的应用），
 后端就绑不上，App 直接不可用。用它替换内嵌的 `nodejs-mobile` 后端，不再有 JS 运行时，
 也没有模块加载带来的启动开销。
 
-## 目录结构（与 api-enhanced 一一对应）
+## 目录结构（与 NeteaseCloudMusicApi 一一对应）
 
 | 上游                   | 本项目                    | 职责                                                  |
 |------------------------|---------------------------|-------------------------------------------------------|
@@ -22,18 +22,17 @@
 | `server.js`            | `src/server.rs`           | HTTP 路由、query/cookie 处理、Set-Cookie              |
 | `generateConfig.js`    | `src/generate_config.rs`  | 匿名 token 与 xeapi 公钥的启动初始化                  |
 
-对照的上游版本：api-enhanced 4.41.1（`75bf2e5`）。
+对照的上游版本：NeteaseCloudMusicApi 4.42.1（`9140952`）。
 
 维护约定：新增或修改接口时，先找到上游对应的文件，保持文件名、函数职责和参数命名一致，
 这样上游更新时可以按文件逐个对照移植。
 
 ## 约定：以上游为准
 
-> 原 api-enhanced 仓库因版权问题被警告并清空，现在的参照源码是 fork [42419/api-enhanced](https://github.com/42419/api-enhanced)
->（切换时 `module/`、`server.js`、`util/config.json` 与原上游完全一致），CI 通过 `UPSTREAM_REPO` 读取它。
-> 原作者的署名和 MIT 声明仍保留在 `LICENSE` 和 `NOTICE` 里。
+> 参照源码为 [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi) 4.42.1，
+> CI 通过 `UPSTREAM_REPO` 读取它；原作者的署名和 MIT 声明仍保留在 `LICENSE` 和 `NOTICE` 里。
 
-路由、请求路径、加密方式和参数一律以 api-enhanced 的源码为准，不按截图或别的文档写（那些只用来决定「要加哪些接口」）。
+路由、请求路径、加密方式和参数一律以 NeteaseCloudMusicApi 的源码为准，不按截图或别的文档写（那些只用来决定「要加哪些接口」）。
 `scripts/check_upstream_parity.py` 把这条约定变成自动检查：每个已移植的模块在上游必须存在，路由必须符合上游 `getModulesDefinitions`
 的规则（包括 `special` 表），用到的每个请求路径和加密方式都必须在上游模块的源码里出现。CI 每次推送都会跑（任务 `parity`），
 每周还会对最新的上游再跑一次。有意和上游不同的地方要登记在脚本的 `KNOWN_DIFFERENCES` 里，并写明原因。
@@ -51,7 +50,7 @@ cargo test
 上游更新加密逻辑后，重新生成向量即可发现不一致：
 
 ```bash
-node scripts/gen_vectors.js <api-enhanced>/util/crypto.js
+node scripts/gen_vectors.js <NeteaseCloudMusicApi>/util/crypto.js
 cargo test
 ```
 
@@ -72,7 +71,7 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 | `/recommend/songs`、`/personalized`、`/toplist`、`/banner`、`/album` | weapi / eapi | 已移植，国内网络实测通过 |
 | `/likelist`、`/like` | eapi / weapi | 已移植，国内网络实测通过 |
 | `/comment/new`、`/comment/like` | eapi / weapi | 已移植，国内网络实测通过 |
-| `/comment/add` | xeapi + checkToken v3 | 不做（发评论不在范围内，只做获取评论） |
+| `/comment/add` | xeapi + checkToken v3 | 已移植（反作弊 token 已实现，未联网验证） |
 
 首页用到的接口（给 Flutter 版用）：`homepage/block/page`、`homepage/dragon/ball`、`program/recommend`、
 `personalized/newsong`、`personalized/djprogram`、标签歌单、`style/*`、`dj/*`、`top/artists`、`toplist/artist`、
@@ -96,25 +95,27 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 逐个模块取自参照源码；请求由测试核对，读接口用游客身份联网检查过并和 Node 版对比。`playlist/tracks` 和 `artist/sub` 是写操作。
 详见 [docs/playback-api.md](docs/playback-api.md)。
 
-另外按上游路由移植了 `/register/anonimous`、`/register/xeapikey`（启动初始化要用）。
+核心内容接口（常用优先批次，共 116 个）：歌曲、专辑、歌手、歌单、评论、MV、视频、搜索、榜单、推荐/相似/曲风/相关等常用接口已移植，
+取自 NeteaseCloudMusicApi 的延续仓库 MFC-Creations/NeteaseCloudMusicApi 4.42.1；请求由测试核对，只读接口已用游客身份联网抽检（部分需要登录的接口返回 301）。
+详见 [docs/content-api.md](docs/content-api.md)。
 
-未移植（App 没用到）：上游 `module/` 里的其余全部接口。
+其余 200 个接口（含登录、云盘、消息、主播/音乐人、播客、一起听、上传、NCBL `scrobble/v1`、反作弊 checkToken、neapi、解灰等）已按 MFC-Creations/NeteaseCloudMusicApi 4.42.1 全部移植，目前在 `docs/content-api.md` 的清单里可查看。
+`/register/anonimous`、`/register/xeapikey` 继续用于启动初始化。
 
 ## 与上游的差异
 
 - **启动**：先绑定端口，xeapi 公钥和游客 token 在后台初始化。设备 ID、xeapi 公钥、游客 token 缓存在
   `--data-dir`，下次启动直接复用，热启动即刻可用（首次冷启动期间的请求会等待初始化，最长 20 秒）。
-- `register_anonimous` 沿用已保存的设备 ID，不再每次调用都重新生成（xeapi 的 `sk` 与设备 ID 绑定）。
 - GET 响应缓存（2 分钟，对应上游的 apicache）做得更保守：只缓存白名单里读多写少的路由，缓存键包含全部参数和登录身份（`MUSIC_U`），
   带 `Set-Cookie` 或业务码不是 200 的响应一律不缓存。`--cache-ttl <秒>` 调整、`--no-cache` 关闭。没有 CORS 中间件、没有静态页面
   （只在本机回环地址给 App 用）。
-- 未移植：`linuxapi`、`neapi`、`checkToken`（反作弊 v2/v3，只有发评论才需要，不在范围内）、`unblock`、代理、随机国内 IP。
+- 仍未移植：`linuxapi` 加密方式与出站 HTTP 代理；`neapi`、`checkToken`（web/android 反作弊）、`unblock` 解灰和随机国内 IP 已按上游实现。
 - `/login/qr/check` 在上游失败时表现为 404（上游 catch 里引用了作用域外变量，会抛 ReferenceError）。
 
 ## 风控与随机中国 IP
 
 - `randomCNIP=true`（query 参数）或 `--random-cn-ip`（服务器默认，对应上游环境变量 `ENABLE_RANDOM_CN_IP`）会把
-  `X-Real-IP` / `X-Forwarded-For` 填成 `data/china_ip_ranges.txt`（取自 api-enhanced）里的随机 IP。和上游的 `global.cnIp`
+  `X-Real-IP` / `X-Forwarded-For` 填成 `data/china_ip_ranges.txt`（取自 NeteaseCloudMusicApi）里的随机 IP。和上游的 `global.cnIp`
   一样，每次运行只生成一个并一直复用；`randomCNIP=false` 可对单次请求关闭；客户端地址是 `::1` 时同样会用它。国内网络不需要。
 - 网易云返回 `-460`（风控）且没有显式指定过 IP 时，会自动换一个随机中国 IP **重试一次**；仍然失败就在响应里多加一个
   中文的 `neteasyHint` 字段，`code` / `msg` 保持原样不动。
@@ -130,7 +131,7 @@ JNI：`RustBackend.start(dataDir, port)`、`RustBackend.stop()`、`RustBackend.i
 - `upstream-check.yml`（每周）：用最新上游 `crypto.js` 重新生成对拍向量并跑加密测试，上游改了加密就会失败。
 - `smoke.yml`（手动）：对真实网易云服务器跑一遍各接口，结果以 annotation 形式输出。
 
-在同一台 runner 上与上游 api-enhanced 做的联网 A/B 对照（`compare.yml`）：游客注册、`/song/url/v1`、
+在同一台 runner 上与上游 NeteaseCloudMusicApi 做的联网 A/B 对照（`compare.yml`）：游客注册、`/song/url/v1`、
 `/playlist/track/all`、`/login/status`、`/song/detail` 结果一致，单次调用延迟 0~2 秒。
 
 本地运行：`cargo run -- --port 19800 --data-dir ./data`（`--port 0` 由系统分配空闲端口，
@@ -138,4 +139,4 @@ JNI：`RustBackend.start(dataDir, port)`、`RustBackend.stop()`、`RustBackend.i
 
 ## 许可
 
-MIT。加密常量和请求逻辑派生自 api-enhanced（MIT），详见 `LICENSE` 与 `NOTICE`。
+MIT。加密常量和请求逻辑派生自 NeteaseCloudMusicApi（MIT），详见 `LICENSE` 与 `NOTICE`。

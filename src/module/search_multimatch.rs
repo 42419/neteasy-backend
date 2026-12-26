@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/search_multimatch.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/search_multimatch.js`。
 //! 搜索综合匹配（命中的歌手、专辑、歌单等卡片）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

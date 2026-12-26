@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/user_level.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/user_level.js`。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;
 use crate::util::request::{AnswerResult, Request};

@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/comment_info_list.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/comment_info_list.js`。
 //! 批量查询资源的评论数。`ids`（或 `id`）是逗号分隔的资源 id，`type` 是资源类型（默认 0 歌曲）。
 //!
 //! 资源类型编号由 `resource_type` 表推出来：去掉前缀末尾的 `_`，取最后一段，

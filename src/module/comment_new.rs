@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/comment_new.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/comment_new.js`。
 use crate::util::config::resource_type;
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

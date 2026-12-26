@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/comment_music.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/comment_music.js`。
 //! 歌曲评论（含热门评论）。翻页：`offset`，或者用 `before`（上一页最后一条评论的时间）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

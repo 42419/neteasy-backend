@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_red_count.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_red_count.js`。
 //! 歌曲的红心数（被多少人喜欢）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

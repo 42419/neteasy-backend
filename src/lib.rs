@@ -1,4 +1,4 @@
-//! neteasy-backend：内嵌的网易云音乐 API 后端，是 `NeteaseCloudMusicApiEnhanced`（api-enhanced）
+//! neteasy-backend：内嵌的网易云音乐 API 后端，是 `NeteaseCloudMusicApi`
 //! 中 neteasy 应用实际用到的接口的 Rust 移植版。
 //!
 //! 目录结构有意与上游保持一致，这样上游的改动可以按文件逐个对照移植：

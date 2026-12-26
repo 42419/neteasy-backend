@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/listen_data_song_play_rank.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/listen_data_song_play_rank.js`。
 //! 听歌歌曲排行（周 / 月）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

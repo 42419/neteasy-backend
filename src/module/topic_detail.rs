@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/topic_detail.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/topic_detail.js`。
 //! 话题详情，`actid` 是话题 id。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

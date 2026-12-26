@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/user_cloud_detail.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/user_cloud_detail.js`。
 //! 云盘歌曲详情，`id` 用英文逗号分隔多个。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

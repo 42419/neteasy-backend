@@ -1,4 +1,4 @@
-//! 网易云请求/响应的加解密：weapi、eapi、xeapi（移植自 api-enhanced 的 `util/crypto.js`）。
+//! 网易云请求/响应的加解密：weapi、eapi、xeapi（移植自 NeteaseCloudMusicApi 的 `util/crypto.js`）。
 //!
 //! 所有随机量都可以注入（`*_with` 系列函数），这样输出能和 Node 实现逐字节对拍
 //! （见 `scripts/gen_vectors.js` 和 `tests/crypto_vectors.rs`）。
@@ -81,8 +81,8 @@ pub fn aes_ecb_decrypt(key: &[u8], cipher: &[u8]) -> Result<Vec<u8>> {
     r.map_err(|_| CryptoError::Decrypt)
 }
 
-fn md5_hex(s: &str) -> String {
-    hex::encode(Md5::digest(s.as_bytes()))
+pub fn md5_hex(data: impl AsRef<[u8]>) -> String {
+    hex::encode(Md5::digest(data.as_ref()))
 }
 
 // ---------------------------------------------------------------- weapi
@@ -143,7 +143,7 @@ pub fn weapi(json_text: &str) -> WeapiOut {
 
 /// 返回大写十六进制的 `params`。
 pub fn eapi(url: &str, json_text: &str) -> String {
-    let digest = md5_hex(&format!("nobody{url}use{json_text}md5forencrypt"));
+    let digest = md5_hex(format!("nobody{url}use{json_text}md5forencrypt"));
     let data = format!("{url}-36cd479b6b5-{json_text}-36cd479b6b5-{digest}");
     hex::encode_upper(aes_ecb_encrypt(EAPI_KEY, data.as_bytes()).expect("eapi key"))
 }
@@ -163,7 +163,28 @@ pub fn eapi_res_decrypt(body: &[u8], aeapi: bool) -> Result<serde_json::Value> {
 
 // ---------------------------------------------------------------- xeapi
 
-#[derive(Clone, Debug, Default)]
+/// 对应 `eapiReqDecrypt`：AES-ECB 解密 EAPI_KEY 后按 `url-36cd479b6b5-data-36cd479b6b5-...` 拆分。
+pub fn eapi_req_decrypt(hex_str: &str) -> Result<serde_json::Value> {
+    // CryptoJS 遇到非法 hex / 填充 / UTF-8 时不抛异常，而是得到空文本；没有匹配到分隔符就返回 null。
+    let Ok(raw) = hex::decode(hex_str) else {
+        return Ok(serde_json::Value::Null);
+    };
+    let Ok(plain) = aes_ecb_decrypt(EAPI_KEY, &raw) else {
+        return Ok(serde_json::Value::Null);
+    };
+    let Ok(text) = String::from_utf8(plain) else {
+        return Ok(serde_json::Value::Null);
+    };
+    if let Some((url, rest)) = text.split_once("-36cd479b6b5-") {
+        if let Some((data, _)) = rest.split_once("-36cd479b6b5-") {
+            let value: serde_json::Value = serde_json::from_str(data)?;
+            return Ok(serde_json::json!({ "url": url, "data": value }));
+        }
+    }
+    Ok(serde_json::Value::Null)
+}
+
+#[derive(Clone)]
 pub struct XeapiPublicKey {
     pub public_key_b64: String, // `publicKey` 字段（原始 32 字节 X25519 公钥，base64）
     pub version: String,
@@ -418,7 +439,7 @@ pub mod test_decrypt {
         assert_eq!(parts.len(), 3, "eapi 明文格式不对: {text}");
         assert_eq!(
             parts[2],
-            md5_hex(&format!("nobody{}use{}md5forencrypt", parts[0], parts[1])),
+            md5_hex(format!("nobody{}use{}md5forencrypt", parts[0], parts[1])),
             "eapi 摘要不匹配"
         );
         (
