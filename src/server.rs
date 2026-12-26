@@ -326,6 +326,24 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
 
     match module(query, &app.request).await {
         Ok(answer) => {
+            // 对应上游 server.js 的 `if (moduleResponse.redirectUrl) res.redirect(status, url)`
+            //（目前只有 /song/url/v1/302 使用）。
+            if let Some(url) = &answer.redirect_url {
+                let mut res = Response::new(Body::empty());
+                *res.status_mut() =
+                    StatusCode::from_u16(answer.status).unwrap_or(StatusCode::FOUND);
+                if let Ok(v) = HeaderValue::from_str(url) {
+                    res.headers_mut().insert(header::LOCATION, v);
+                }
+                if !no_cookie {
+                    for c in &answer.cookie {
+                        if let Ok(v) = HeaderValue::from_str(c) {
+                            res.headers_mut().append(header::SET_COOKIE, v);
+                        }
+                    }
+                }
+                return res;
+            }
             if let Some(key) = cache_key {
                 app.cache.put(key, &answer);
             }
