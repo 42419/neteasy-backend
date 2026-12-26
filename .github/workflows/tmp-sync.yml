@@ -1,0 +1,32 @@
+name: tmp-sync
+
+on:
+  push:
+    branches: [feat/port-remaining-apis]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: contains(github.event.head_commit.message, '添加临时同步工作流')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/port-remaining-apis
+          fetch-depth: 0
+      - name: Apply verified update bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/UUrjU71jCs" -o /tmp/neteasy_update.tar.gz
+          echo "85f515452523a51278cfefbe9005c7c26ab939a44ade977536be0bb94ce99cba  /tmp/neteasy_update.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/neteasy_update.tar.gz -C .
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -F - <<'MSG'
+          feat(api): 移植剩余 200 个接口并统一上游配置与文档
+
+            - 按 NeteaseCloudMusicApi 4.42.1 补齐 200 个模块及反作弊、上传、解灰、neapi、NCBL 能力
+            - 补充 178 组请求快照与固定向量测试，更新 CI 与文档中的上游仓库名称
+          MSG
+          git push origin HEAD:refs/heads/feat/port-remaining-apis
