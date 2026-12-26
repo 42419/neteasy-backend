@@ -1,4 +1,4 @@
-//! 对应 api-enhanced 的 `module/`：一个接口一个文件。文件 `song_url_v1.rs` 对应路由 `/song/url/v1`
+//! 对应 NeteaseCloudMusicApi 的 `module/`：一个接口一个文件。文件 `song_url_v1.rs` 对应路由 `/song/url/v1`
 //!（路由 = 文件名里的 `_` 换成 `/`，和上游的 `getModulesDefinitions` 一致）。
 //!
 //! 只移植了 neteasy 应用用到的接口，进度见 README 里的状态表。
@@ -55,21 +55,60 @@ macro_rules! modules {
 
 modules! {
     album,
+    album_detail,
+    album_detail_dynamic,
+    album_list,
+    album_list_style,
+    album_new,
+    album_newest,
+    album_privilege,
+    album_songsaleboard,
+    album_sub,
     album_sublist,
+    artist_album,
+    artist_desc,
     artist_detail,
+    artist_detail_dynamic,
+    artist_fans,
+    artist_follow_count,
+    artist_list,
+    artist_mv,
+    artist_new_mv,
+    artist_new_song,
+    artist_new_song_mv_list_v2,
+    artist_new_song_playall,
+    artist_songs,
     artist_sub,
     artist_sublist,
+    artist_top_song,
+    artist_video,
+    artists,
     banner,
     broadcast_category_region_get,
     broadcast_channel_collect_list,
     broadcast_channel_currentinfo,
     broadcast_channel_list,
     cloudsearch,
+    comment,
+    comment_add,
+    comment_album,
+    comment_default_text,
+    comment_delete,
+    comment_dj,
     comment_event,
+    comment_floor,
+    comment_hot,
+    comment_hotwall_square_info,
+    comment_hug_list,
     comment_info_list,
     comment_like,
     comment_music,
+    comment_mv,
     comment_new,
+    comment_playlist,
+    comment_reply,
+    comment_report,
+    comment_video,
     digitalAlbum_purchased,
     dj_detail,
     dj_program,
@@ -99,22 +138,56 @@ modules! {
     lyric_new,
     mlog_mycollect,
     music_first_listen_info,
+    mv_all,
     mv_detail,
+    mv_detail_info,
+    mv_exclusive_rcmd,
+    mv_first,
+    mv_sub,
     mv_sublist,
     mv_url,
     personalized,
     personalized_djprogram,
+    personalized_mv,
     personalized_newsong,
+    personalized_privatecontent,
+    personalized_privatecontent_list,
+    playlist_category_list,
     playlist_catlist,
+    playlist_create,
+    playlist_delete,
+    playlist_desc_update,
     playlist_detail,
+    playlist_detail_dynamic,
+    playlist_detail_rcmd_get,
+    playlist_highquality_tags,
     playlist_hot,
+    playlist_import_name_task_create,
+    playlist_import_task_status,
     playlist_mylike,
+    playlist_name_update,
+    playlist_order_update,
+    playlist_privacy,
+    playlist_subscribe,
+    playlist_subscribers,
+    playlist_tags_update,
+    playlist_track_add,
     playlist_track_all,
+    playlist_track_delete,
     playlist_tracks,
+    playlist_update,
+    playlist_update_playcount,
+    playlist_video_recent,
     playmode_intelligence_list,
     program_recommend,
     recent_listen_list,
+    recommend_category_configs,
+    recommend_category_set,
+    recommend_category_songs,
+    recommend_resource,
     recommend_songs,
+    recommend_songs_dislike,
+    recommend_songs_v1,
     record_recent_album,
     record_recent_dj,
     record_recent_playlist,
@@ -123,42 +196,76 @@ modules! {
     record_recent_voice,
     register_anonimous,
     register_xeapikey,
+    related_allvideo,
     resource_like,
     scrobble,
     search,
     search_default,
     search_hot,
     search_hot_detail,
+    search_hot_detail_v1,
+    search_hot_ids,
     search_lyric,
+    search_match,
     search_multimatch,
     search_song_list_page,
     search_suggest,
     search_suggest_mobile,
+    search_suggest_pc,
     signin_progress,
+    simi_artist,
     simi_playlist,
     simi_song,
+    simi_user,
     song_chorus,
+    song_cloud_download,
+    song_copyright_rcmd,
     song_creators,
     song_detail,
+    song_downlist,
+    song_download_url,
     song_download_url_v1,
+    song_dynamic_cover,
+    song_like,
+    song_like_check,
+    song_lyrics_mark,
+    song_lyrics_mark_add,
+    song_lyrics_mark_del,
+    song_lyrics_mark_user_page,
+    song_monthdownlist,
+    song_music_detail,
+    song_order_update,
     song_purchased,
     song_red_count,
+    song_simi_get,
+    song_singledownlist,
+    song_url,
+    song_url_ncmget,
     song_url_v1,
+    song_url_v1_302,
+    song_wiki_info,
     song_wiki_summary,
+    style_album,
     style_artist,
     style_detail,
     style_list,
     style_playlist,
     style_preference,
     style_song,
+    top_album,
     top_artists,
+    top_list,
+    top_mv,
     top_playlist,
     top_playlist_highquality,
+    top_song,
     topic_detail,
     topic_detail_event_hot,
     topic_sublist,
     toplist,
     toplist_artist,
+    toplist_detail,
+    toplist_detail_v2,
     user_account,
     user_binding,
     user_cloud,
@@ -180,6 +287,15 @@ modules! {
     user_social_status,
     user_social_status_rcmd,
     user_subcount,
+    video_category_list,
+    video_detail,
+    video_detail_info,
+    video_group,
+    video_group_list,
+    video_sub,
+    video_timeline_all,
+    video_timeline_recommend,
+    video_url,
     vip_growthpoint,
     vip_growthpoint_details,
     vip_info,
@@ -1442,5 +1558,849 @@ mod tests {
         {
             assert!(routes.contains(&route.to_string()), "{route} 没有注册");
         }
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn port_cases() -> Vec<(
+        &'static str,
+        Vec<(&'static str, &'static str)>,
+        &'static str,
+        Value,
+    )> {
+        vec![
+            (
+                "/album/detail",
+                vec![("id", "1")],
+                "/weapi/vipmall/albumproduct/detail",
+                json!({"id": "1"}),
+            ),
+            (
+                "/album/detail/dynamic",
+                vec![("id", "1")],
+                "/weapi/album/detail/dynamic",
+                json!({"id": "1"}),
+            ),
+            (
+                "/album/list",
+                vec![("area", "ZH"), ("limit", "5"), ("type", "NEW")],
+                "/weapi/vipmall/albumproduct/list",
+                json!({"limit": "5", "offset": 0, "total": true, "area": "ZH", "type": "NEW"}),
+            ),
+            (
+                "/album/list/style",
+                vec![],
+                "/weapi/vipmall/appalbum/album/style",
+                json!({"limit": 10, "offset": 0, "total": true, "area": "Z_H"}),
+            ),
+            (
+                "/album/new",
+                vec![("area", "EA")],
+                "/weapi/album/new",
+                json!({"limit": 30, "offset": 0, "total": true, "area": "EA"}),
+            ),
+            (
+                "/album/newest",
+                vec![],
+                "/weapi/discovery/newAlbum",
+                json!({}),
+            ),
+            (
+                "/album/privilege",
+                vec![("id", "1")],
+                "/eapi/album/privilege",
+                json!({"id": "1"}),
+            ),
+            (
+                "/album/songsaleboard",
+                vec![("type", "year"), ("year", "2024"), ("albumType", "1")],
+                "/weapi/feealbum/songsaleboard/year/type",
+                json!({"albumType": "1", "year": "2024"}),
+            ),
+            (
+                "/album/songsaleboard",
+                vec![],
+                "/weapi/feealbum/songsaleboard/daily/type",
+                json!({"albumType": 0}),
+            ),
+            (
+                "/album/sub",
+                vec![("t", "1"), ("id", "2")],
+                "/weapi/album/sub",
+                json!({"id": "2"}),
+            ),
+            (
+                "/album/sub",
+                vec![("id", "2")],
+                "/weapi/album/unsub",
+                json!({"id": "2"}),
+            ),
+            (
+                "/artist/album",
+                vec![("id", "3"), ("limit", "5"), ("offset", "2")],
+                "/weapi/artist/albums/3",
+                json!({"limit": "5", "offset": "2", "total": true}),
+            ),
+            (
+                "/artist/desc",
+                vec![("id", "3")],
+                "/weapi/artist/introduction",
+                json!({"id": "3"}),
+            ),
+            (
+                "/artist/detail/dynamic",
+                vec![("id", "3")],
+                "/eapi/artist/detail/dynamic",
+                json!({"id": "3"}),
+            ),
+            (
+                "/artist/fans",
+                vec![("id", "3")],
+                "/weapi/artist/fans/get",
+                json!({"id": "3", "limit": 20, "offset": 0}),
+            ),
+            (
+                "/artist/follow/count",
+                vec![("id", "3")],
+                "/weapi/artist/follow/count/get",
+                json!({"id": "3"}),
+            ),
+            (
+                "/artist/list",
+                vec![
+                    ("initial", "a"),
+                    ("type", "2"),
+                    ("area", "7"),
+                    ("limit", "5"),
+                ],
+                "/weapi/v1/artist/list",
+                json!({"initial": 65, "offset": 0, "limit": "5", "total": true, "type": "2", "area": "7"}),
+            ),
+            (
+                "/artist/list",
+                vec![],
+                "/weapi/v1/artist/list",
+                json!({"offset": 0, "limit": 30, "total": true, "type": "1"}),
+            ),
+            (
+                "/artist/mv",
+                vec![("id", "3"), ("limit", "4"), ("offset", "1")],
+                "/weapi/artist/mvs",
+                json!({"artistId": "3", "limit": "4", "offset": "1", "total": true}),
+            ),
+            (
+                "/artist/new/mv",
+                vec![("limit", "5"), ("before", "123")],
+                "/weapi/sub/artist/new/works/mv/list",
+                json!({"limit": "5", "startTimestamp": "123"}),
+            ),
+            (
+                "/artist/new/song",
+                vec![("limit", "5"), ("before", "123")],
+                "/weapi/sub/artist/new/works/song/list",
+                json!({"limit": "5", "startTimestamp": "123"}),
+            ),
+            (
+                "/artist/new/song/mv/list/v2",
+                vec![
+                    ("before", "100"),
+                    ("sourceType", "2"),
+                    ("limit", "3"),
+                    ("firstRequest", "false"),
+                ],
+                "/eapi/sub/artist/new/works/song-mv/list/v2",
+                json!({"startTimestamp": "100", "sourceType": "2", "limit": "3", "firstRequest": "false"}),
+            ),
+            (
+                "/artist/new/song/playall",
+                vec![],
+                "/eapi/sub/artist/new/works/song/playall",
+                json!({}),
+            ),
+            (
+                "/artist/songs",
+                vec![("id", "3")],
+                "/eapi/v1/artist/songs",
+                json!({"id": "3", "private_cloud": "true", "work_type": 1, "order": "hot", "offset": 0, "limit": 100}),
+            ),
+            (
+                "/artist/top/song",
+                vec![("id", "3")],
+                "/weapi/artist/top/song",
+                json!({"id": "3"}),
+            ),
+            (
+                "/artist/video",
+                vec![("id", "3"), ("size", "5"), ("cursor", "2"), ("order", "1")],
+                "/weapi/mlog/artist/video",
+                json!({"artistId": "3", "page": "{\"size\":\"5\",\"cursor\":\"2\"}", "tab": 0, "order": "1"}),
+            ),
+            (
+                "/artists",
+                vec![("id", "3")],
+                "/weapi/v1/artist/3",
+                json!({}),
+            ),
+            (
+                "/comment/album",
+                vec![("id", "9")],
+                "/weapi/v1/resource/comments/R_AL_3_9",
+                json!({"rid": "9", "limit": 20, "offset": 0, "beforeTime": 0}),
+            ),
+            (
+                "/comment/dj",
+                vec![("id", "9")],
+                "/weapi/v1/resource/comments/A_DJ_1_9",
+                json!({"rid": "9", "limit": 20, "offset": 0, "beforeTime": 0}),
+            ),
+            (
+                "/comment/mv",
+                vec![("id", "9")],
+                "/weapi/v1/resource/comments/R_MV_5_9",
+                json!({"rid": "9", "limit": 20, "offset": 0, "beforeTime": 0}),
+            ),
+            (
+                "/comment/playlist",
+                vec![("id", "9")],
+                "/weapi/v1/resource/comments/A_PL_0_9",
+                json!({"rid": "9", "limit": 20, "offset": 0, "beforeTime": 0}),
+            ),
+            (
+                "/comment/video",
+                vec![("id", "9")],
+                "/weapi/v1/resource/comments/R_VI_62_9",
+                json!({"rid": "9", "limit": 20, "offset": 0, "beforeTime": 0}),
+            ),
+            (
+                "/comment/default/text",
+                vec![("threadId", "abc")],
+                "/weapi/comment/default/text",
+                json!({"threadId": "abc"}),
+            ),
+            (
+                "/comment/floor",
+                vec![
+                    ("type", "0"),
+                    ("id", "9"),
+                    ("parentCommentId", "5"),
+                    ("time", "123"),
+                ],
+                "/weapi/resource/comment/floor/get",
+                json!({"parentCommentId": "5", "threadId": "R_SO_4_9", "time": "123", "limit": 20}),
+            ),
+            (
+                "/comment/hot",
+                vec![("type", "1"), ("id", "9")],
+                "/weapi/v1/resource/hotcomments/R_MV_5_9",
+                json!({"rid": "9", "limit": 20, "offset": 0, "beforeTime": 0}),
+            ),
+            (
+                "/comment/hotwall/square/info",
+                vec![],
+                "/weapi/comment/hotwall/today/squareinfo/get",
+                json!({}),
+            ),
+            (
+                "/comment/hug/list",
+                vec![("type", "0"), ("sid", "9"), ("uid", "1"), ("cid", "2")],
+                "/eapi/v2/resource/comments/hug/list",
+                json!({"targetUserId": "1", "commentId": "2", "cursor": "-1", "threadId": "R_SO_4_9", "pageNo": 1, "idCursor": -1, "pageSize": 100}),
+            ),
+            (
+                "/comment/report",
+                vec![("id", "9"), ("cid", "2"), ("reason", "spam")],
+                "/eapi/report/reportcomment",
+                json!({"threadId": "R_SO_4_9", "commentId": "2", "reason": "spam"}),
+            ),
+            (
+                "/comment/add",
+                vec![("type", "0"), ("id", "9"), ("content", "hi")],
+                "/xeapi/resource/comments/add",
+                Value::Null,
+            ),
+            (
+                "/comment/delete",
+                vec![("type", "0"), ("id", "9"), ("cid", "2")],
+                "/xeapi/resource/comments/delete",
+                Value::Null,
+            ),
+            (
+                "/comment/reply",
+                vec![("type", "0"), ("id", "9"), ("cid", "2"), ("content", "hi")],
+                "/xeapi/v1/resource/comments/reply",
+                Value::Null,
+            ),
+            (
+                "/comment",
+                vec![("t", "1"), ("type", "0"), ("id", "9"), ("content", "hi")],
+                "/eapi/resource/comments/add",
+                json!({"threadId": "R_SO_4_9", "content": "hi"}),
+            ),
+            (
+                "/comment",
+                vec![("t", "0"), ("type", "0"), ("id", "9"), ("commentId", "3")],
+                "/eapi/resource/comments/delete",
+                json!({"threadId": "R_SO_4_9", "commentId": "3"}),
+            ),
+            (
+                "/mv/all",
+                vec![],
+                "/eapi/mv/all",
+                json!({"tags": "{\"地区\":\"全部\",\"类型\":\"全部\",\"排序\":\"上升最快\"}", "offset": 0, "total": "true", "limit": 30}),
+            ),
+            (
+                "/mv/detail/info",
+                vec![("mvid", "5")],
+                "/weapi/comment/commentthread/info",
+                json!({"threadid": "R_MV_5_5", "composeliked": true}),
+            ),
+            (
+                "/mv/exclusive/rcmd",
+                vec![],
+                "/eapi/mv/exclusive/rcmd",
+                json!({"offset": 0, "limit": 30}),
+            ),
+            (
+                "/mv/first",
+                vec![("area", "内地")],
+                "/eapi/mv/first",
+                json!({"area": "内地", "limit": 30, "total": true}),
+            ),
+            (
+                "/mv/sub",
+                vec![("t", "1"), ("mvid", "5")],
+                "/weapi/mv/sub",
+                json!({"mvId": "5", "mvIds": "[\"5\"]"}),
+            ),
+            (
+                "/video/category/list",
+                vec![],
+                "/weapi/cloudvideo/category/list",
+                json!({"offset": 0, "total": "true", "limit": 99}),
+            ),
+            (
+                "/video/detail",
+                vec![("id", "7")],
+                "/weapi/cloudvideo/v1/video/detail",
+                json!({"id": "7"}),
+            ),
+            (
+                "/video/detail/info",
+                vec![("vid", "7")],
+                "/weapi/comment/commentthread/info",
+                json!({"threadid": "R_VI_62_7", "composeliked": true}),
+            ),
+            (
+                "/video/group",
+                vec![("id", "7")],
+                "/weapi/videotimeline/videogroup/otherclient/get",
+                json!({"groupId": "7", "offset": 0, "need_preview_url": "true", "total": true}),
+            ),
+            (
+                "/video/group/list",
+                vec![],
+                "/weapi/cloudvideo/group/list",
+                json!({}),
+            ),
+            (
+                "/video/sub",
+                vec![("t", "1"), ("id", "7")],
+                "/weapi/cloudvideo/video/sub",
+                json!({"id": "7"}),
+            ),
+            (
+                "/video/timeline/all",
+                vec![],
+                "/weapi/videotimeline/otherclient/get",
+                json!({"groupId": 0, "offset": 0, "need_preview_url": "true", "total": true}),
+            ),
+            (
+                "/video/timeline/recommend",
+                vec![],
+                "/weapi/videotimeline/get",
+                json!({"offset": 0, "filterLives": "[]", "withProgramInfo": "true", "needUrl": "1", "resolution": "480"}),
+            ),
+            (
+                "/video/url",
+                vec![("id", "7"), ("res", "720")],
+                "/weapi/cloudvideo/playurl",
+                json!({"ids": "[\"7\"]", "resolution": "720"}),
+            ),
+            (
+                "/personalized/mv",
+                vec![],
+                "/weapi/personalized/mv",
+                json!({}),
+            ),
+            (
+                "/personalized/privatecontent",
+                vec![],
+                "/weapi/personalized/privatecontent",
+                json!({}),
+            ),
+            (
+                "/personalized/privatecontent/list",
+                vec![],
+                "/weapi/v2/privatecontent/list",
+                json!({"offset": 0, "total": "true", "limit": 60}),
+            ),
+            (
+                "/playlist/category/list",
+                vec![],
+                "/eapi/playlist/category/list",
+                json!({"cat": "全部", "limit": 24, "newStyle": true}),
+            ),
+            (
+                "/playlist/create",
+                vec![("name", "测试"), ("privacy", "10")],
+                "/weapi/playlist/create",
+                json!({"name": "测试", "privacy": "10", "type": "NORMAL"}),
+            ),
+            (
+                "/playlist/delete",
+                vec![("id", "5")],
+                "/weapi/playlist/remove",
+                json!({"ids": "[5]"}),
+            ),
+            (
+                "/playlist/desc/update",
+                vec![("id", "5"), ("desc", "hi")],
+                "/eapi/playlist/desc/update",
+                json!({"id": "5", "desc": "hi"}),
+            ),
+            (
+                "/playlist/detail/dynamic",
+                vec![("id", "5")],
+                "/eapi/playlist/detail/dynamic",
+                json!({"id": "5", "n": 100000, "s": 8}),
+            ),
+            (
+                "/playlist/detail/rcmd/get",
+                vec![("id", "5")],
+                "/eapi/playlist/detail/rcmd/get",
+                json!({"scene": "playlist_head", "playlistId": "5", "newStyle": "true"}),
+            ),
+            (
+                "/playlist/highquality/tags",
+                vec![],
+                "/weapi/playlist/highquality/tags",
+                json!({}),
+            ),
+            (
+                "/playlist/import/name/task/create",
+                vec![("text", "abc"), ("playlistName", "导入测试")],
+                "/eapi/playlist/import/name/task/create",
+                json!({"importStarPlaylist": false, "playlistName": "导入测试", "taskIdForLog": "", "songs": "[{\"name\":\"导入测试\",\"type\":\"\",\"url\":\"rpc://playlist/import?text=abc\"}]"}),
+            ),
+            (
+                "/playlist/import/task/status",
+                vec![("id", "123")],
+                "/eapi/playlist/import/task/status/v2",
+                json!({"taskIds": "[\"123\"]"}),
+            ),
+            (
+                "/playlist/name/update",
+                vec![("id", "5"), ("name", "n")],
+                "/eapi/playlist/update/name",
+                json!({"id": "5", "name": "n"}),
+            ),
+            (
+                "/playlist/order/update",
+                vec![("ids", "1,2")],
+                "/weapi/playlist/order/update",
+                json!({"ids": "1,2"}),
+            ),
+            (
+                "/playlist/privacy",
+                vec![("id", "5")],
+                "/eapi/playlist/update/privacy",
+                json!({"id": "5", "privacy": 0}),
+            ),
+            (
+                "/playlist/subscribe",
+                vec![("t", "1"), ("id", "5")],
+                "/eapi/playlist/subscribe",
+                json!({"id": "5"}),
+            ),
+            (
+                "/playlist/subscribers",
+                vec![("id", "5")],
+                "/eapi/playlist/subscribers",
+                json!({"id": "5", "limit": 20, "offset": 0}),
+            ),
+            (
+                "/playlist/tags/update",
+                vec![("id", "5"), ("tags", "a,b")],
+                "/eapi/playlist/tags/update",
+                json!({"id": "5", "tags": "a,b"}),
+            ),
+            (
+                "/playlist/track/add",
+                vec![("pid", "5"), ("ids", "1,2")],
+                "/weapi/playlist/track/add",
+                json!({"id": "5", "tracks": "[{\"type\":3,\"id\":\"1\"},{\"type\":3,\"id\":\"2\"}]"}),
+            ),
+            (
+                "/playlist/track/delete",
+                vec![("id", "5"), ("ids", "1,2")],
+                "/weapi/playlist/track/delete",
+                json!({"id": "5", "tracks": "[{\"type\":3,\"id\":\"1\"},{\"type\":3,\"id\":\"2\"}]"}),
+            ),
+            (
+                "/playlist/update",
+                vec![("id", "5"), ("name", "n"), ("desc", "d"), ("tags", "t")],
+                "/eapi/batch",
+                json!({"/api/playlist/desc/update": "{\"id\":5,\"desc\":\"d\"}", "/api/playlist/tags/update": "{\"id\":5,\"tags\":\"t\"}", "/api/playlist/update/name": "{\"id\":5,\"name\":\"n\"}"}),
+            ),
+            (
+                "/playlist/update/playcount",
+                vec![("id", "5")],
+                "/eapi/playlist/update/playcount",
+                json!({"id": "5"}),
+            ),
+            (
+                "/playlist/video/recent",
+                vec![],
+                "/weapi/playlist/video/recent",
+                json!({}),
+            ),
+            (
+                "/recommend/category/configs",
+                vec![],
+                "/xeapi/homepage/daily/song/config/get",
+                Value::Null,
+            ),
+            (
+                "/recommend/category/set",
+                vec![("tags", "1,2"), ("category", "3")],
+                "/xeapi/homepage/daily/song/tag/save",
+                Value::Null,
+            ),
+            (
+                "/recommend/category/songs",
+                vec![],
+                "/xeapi/homepage/category/daily/song/list",
+                Value::Null,
+            ),
+            (
+                "/recommend/resource",
+                vec![],
+                "/weapi/v1/discovery/recommend/resource",
+                json!({}),
+            ),
+            (
+                "/recommend/songs/v1",
+                vec![("ispush", "true")],
+                "/xeapi/v3/discovery/recommend/songs",
+                Value::Null,
+            ),
+            (
+                "/recommend/songs/dislike",
+                vec![("id", "9")],
+                "/weapi/v2/discovery/recommend/dislike",
+                json!({"resId": "9", "resType": 4, "sceneType": 1}),
+            ),
+            (
+                "/search/hot/detail/v1",
+                vec![("id", "1")],
+                "/xeapi/search/pc/chart/detail",
+                Value::Null,
+            ),
+            (
+                "/search/hot/ids",
+                vec![],
+                "/xeapi/search/pc/chart/list",
+                Value::Null,
+            ),
+            (
+                "/search/match",
+                vec![
+                    ("title", "t"),
+                    ("album", "a"),
+                    ("artist", "ar"),
+                    ("duration", "100"),
+                    ("md5", "abc"),
+                ],
+                "/eapi/search/match/new",
+                json!({"songs": "[{\"title\":\"t\",\"album\":\"a\",\"artist\":\"ar\",\"duration\":\"100\",\"persistId\":\"abc\"}]"}),
+            ),
+            (
+                "/search/suggest/pc",
+                vec![("keyword", "周杰伦")],
+                "/eapi/search/pc/suggest/keyword/get",
+                json!({"keyword": "周杰伦"}),
+            ),
+            (
+                "/simi/artist",
+                vec![("id", "3")],
+                "/weapi/discovery/simiArtist",
+                json!({"artistid": "3"}),
+            ),
+            (
+                "/simi/user",
+                vec![("id", "3")],
+                "/weapi/discovery/simiUser",
+                json!({"songid": "3", "limit": 50, "offset": 0}),
+            ),
+            (
+                "/style/album",
+                vec![("tagId", "1000")],
+                "/weapi/style-tag/home/album",
+                json!({"cursor": 0, "size": 20, "tagId": "1000", "sort": 0}),
+            ),
+            (
+                "/related/allvideo",
+                vec![("id", "123")],
+                "/weapi/cloudvideo/v1/allvideo/rcmd",
+                json!({"id": "123", "type": 0}),
+            ),
+            (
+                "/related/allvideo",
+                vec![("id", "abc")],
+                "/weapi/cloudvideo/v1/allvideo/rcmd",
+                json!({"id": "abc", "type": 1}),
+            ),
+            (
+                "/song/cloud/download",
+                vec![("id", "1")],
+                "/eapi/cloud/dowonload",
+                json!({"songId": "1"}),
+            ),
+            (
+                "/song/copyright/rcmd",
+                vec![("songid", "2")],
+                "/eapi/song/copyright/rcmd",
+                json!({"songid": "2"}),
+            ),
+            (
+                "/song/downlist",
+                vec![],
+                "/eapi/member/song/downlist",
+                json!({"limit": "20", "offset": "0", "total": "true"}),
+            ),
+            (
+                "/song/download/url",
+                vec![("id", "1"), ("br", "320")],
+                "/eapi/song/enhance/download/url",
+                json!({"id": "1", "br": 320}),
+            ),
+            (
+                "/song/download/url",
+                vec![("id", "1")],
+                "/eapi/song/enhance/download/url",
+                json!({"id": "1", "br": 999000}),
+            ),
+            (
+                "/song/dynamic/cover",
+                vec![("id", "1")],
+                "/eapi/songplay/dynamic-cover",
+                json!({"songId": "1"}),
+            ),
+            (
+                "/song/like",
+                vec![("id", "1"), ("like", "false"), ("uid", "2")],
+                "/eapi/song/like",
+                json!({"like": false, "trackId": "1", "userid": "2"}),
+            ),
+            (
+                "/song/like",
+                vec![("id", "1")],
+                "/eapi/song/like",
+                json!({"like": true, "trackId": "1"}),
+            ),
+            (
+                "/song/like/check",
+                vec![("ids", "1,2")],
+                "/eapi/song/like/check",
+                json!({"trackIds": "1,2"}),
+            ),
+            (
+                "/song/lyrics/mark",
+                vec![("id", "1")],
+                "/eapi/song/play/lyrics/mark/song",
+                json!({"songId": "1"}),
+            ),
+            (
+                "/song/lyrics/mark/add",
+                vec![("id", "1")],
+                "/eapi/song/play/lyrics/mark/add",
+                json!({"songId": "1", "markId": "", "data": "[]"}),
+            ),
+            (
+                "/song/lyrics/mark/del",
+                vec![("id", "1")],
+                "/eapi/song/play/lyrics/mark/del",
+                json!({"markIds": "1"}),
+            ),
+            (
+                "/song/lyrics/mark/user/page",
+                vec![],
+                "/eapi/song/play/lyrics/mark/user/page",
+                json!({"limit": 10, "offset": 0}),
+            ),
+            (
+                "/song/monthdownlist",
+                vec![],
+                "/eapi/member/song/monthdownlist",
+                json!({"limit": "20", "offset": "0", "total": "true"}),
+            ),
+            (
+                "/song/music/detail",
+                vec![("id", "1")],
+                "/eapi/song/music/detail/get",
+                json!({"songId": "1"}),
+            ),
+            (
+                "/song/order/update",
+                vec![("pid", "5"), ("ids", "1,2")],
+                "/eapi/playlist/manipulate/tracks",
+                json!({"pid": "5", "trackIds": "1,2", "op": "update"}),
+            ),
+            (
+                "/song/simi/get",
+                vec![("id", "1")],
+                "/eapi/link/position/show/resource",
+                json!({"positionCode": "toolBarRcmdSong", "resourceId": "1", "resourceType": "song"}),
+            ),
+            (
+                "/song/singledownlist",
+                vec![],
+                "/eapi/member/song/singledownlist",
+                json!({"limit": "20", "offset": "0", "total": "true"}),
+            ),
+            (
+                "/song/url",
+                vec![("id", "2,1")],
+                "/eapi/song/enhance/player/url",
+                json!({"ids": "[\"2\",\"1\"]", "br": 999000}),
+            ),
+            (
+                "/song/url/v1/302",
+                vec![("id", "1"), ("level", "standard")],
+                "/eapi/song/enhance/download/url/v1",
+                json!({"id": "1", "immerseType": "c51", "level": "standard"}),
+            ),
+            (
+                "/song/wiki/info",
+                vec![("id", "1")],
+                "/eapi/link/page/parent/relation/construct/info",
+                json!({"extJson": "{\"states\":{\"playingResource\":{\"current\":\"1\",\"scene\":\"songWiki\"}}}", "positionCode": "songWikiMainPosition"}),
+            ),
+            (
+                "/top/album",
+                vec![("year", "2024"), ("month", "5"), ("area", "ZH")],
+                "/weapi/discovery/new/albums/area",
+                json!({"area": "ZH", "limit": 50, "offset": 0, "type": "new", "year": "2024", "month": "5", "total": false, "rcmd": true}),
+            ),
+            (
+                "/top/list",
+                vec![("id", "19723756")],
+                "/eapi/playlist/v4/detail",
+                json!({"id": "19723756", "n": "500", "s": "0"}),
+            ),
+            (
+                "/top/mv",
+                vec![],
+                "/weapi/mv/toplist",
+                json!({"area": "", "limit": 30, "offset": 0, "total": true}),
+            ),
+            (
+                "/top/song",
+                vec![("type", "7")],
+                "/weapi/v1/discovery/new/songs",
+                json!({"areaId": "7", "total": true}),
+            ),
+            (
+                "/toplist/detail",
+                vec![],
+                "/weapi/toplist/detail",
+                json!({}),
+            ),
+            (
+                "/toplist/detail/v2",
+                vec![],
+                "/weapi/toplist/detail/v2",
+                json!({}),
+            ),
+        ]
+    }
+
+    #[tokio::test]
+    async fn port_batch_modules_send_the_expected_path_crypto_and_params() {
+        for (route, params, want_path, want_data) in port_cases() {
+            let (path, data) = call(route, &params).await;
+            assert_eq!(path, want_path, "{route}: 请求路径/加密方式不对");
+            assert_eq!(data, want_data, "{route}: 请求参数不对");
+        }
+    }
+    #[tokio::test]
+    async fn song_url_ncmget_returns_empty_data_without_request() {
+        let (reqs, result) =
+            run_module_with("/song/url/ncmget", &[], vec![r#"{"code":200}"#]).await;
+        assert!(reqs.is_empty());
+        let answer = result.unwrap();
+        assert_eq!(answer.status, 200);
+        assert_eq!(answer.body, json!({ "code": 200, "data": [] }));
+    }
+
+    #[tokio::test]
+    async fn song_url_sorts_by_requested_ids() {
+        let (reqs, result) = run_module_with(
+            "/song/url",
+            &[("id", "2,1")],
+            vec![r#"{"code":200,"data":[{"id":1,"url":"a"},{"id":2,"url":"b"}]}"#],
+        )
+        .await;
+        assert_eq!(reqs.len(), 1);
+        let answer = result.unwrap();
+        assert_eq!(answer.body["data"][0]["id"], 2);
+        assert_eq!(answer.body["data"][1]["id"], 1);
+    }
+
+    #[tokio::test]
+    async fn song_url_v1_302_redirects_to_resolved_url() {
+        let (reqs, result) = run_module_with(
+            "/song/url/v1/302",
+            &[("id", "5"), ("level", "standard")],
+            vec![r#"{"code":200,"data":{"url":"https://example.com/a.mp3"}}"#],
+        )
+        .await;
+        assert_eq!(reqs.len(), 1);
+        let answer = result.unwrap();
+        assert_eq!(answer.status, 302);
+        assert_eq!(
+            answer.redirect_url.as_deref(),
+            Some("https://example.com/a.mp3")
+        );
+    }
+
+    #[tokio::test]
+    async fn song_url_v1_302_falls_back_to_player_url() {
+        let (reqs, result) = run_module_with(
+            "/song/url/v1/302",
+            &[("id", "5"), ("level", "sky")],
+            vec![
+                r#"{"code":200,"data":[]}"#,
+                r#"{"code":200,"data":[{"url":"https://example.com/b.mp3"}]}"#,
+            ],
+        )
+        .await;
+        assert_eq!(reqs.len(), 2);
+        assert_eq!(reqs[1].path, "/eapi/song/enhance/player/url/v1");
+        let answer = result.unwrap();
+        assert_eq!(answer.status, 302);
+        assert_eq!(
+            answer.redirect_url.as_deref(),
+            Some("https://example.com/b.mp3")
+        );
+    }
+
+    #[tokio::test]
+    async fn top_list_rejects_idx_mode() {
+        let (reqs, result) =
+            run_module_with("/top/list", &[("idx", "1")], vec![r#"{"code":200}"#]).await;
+        assert!(reqs.is_empty());
+        let answer = result.unwrap();
+        assert_eq!(answer.status, 500);
+        assert_eq!(answer.body["msg"], "不支持此方式调用,只支持id调用");
     }
 }
