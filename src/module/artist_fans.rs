@@ -1,0 +1,15 @@
+//! 移植自 api-enhanced 的 `module/artist_fans.js`。
+//! 歌手粉丝。
+use crate::util::index::{obj, Query};
+use crate::util::option::create_option;
+use crate::util::request::{AnswerResult, Request};
+use serde_json::json;
+
+pub async fn handle(query: Query, request: &Request) -> AnswerResult {
+    let data = obj(json!({
+        "id": query.val("id"),
+        "limit": query.or("limit", json!(20)),
+        "offset": query.or("offset", json!(0)),
+    }));
+    request.request("/api/artist/fans/get", data, create_option(&query, "weapi")).await
+}

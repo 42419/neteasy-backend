@@ -1,0 +1,11 @@
+//! 移植自 api-enhanced 的 `module/album_detail.js`。
+//! 数字专辑详情。
+use crate::util::index::{obj, Query};
+use crate::util::option::create_option;
+use crate::util::request::{AnswerResult, Request};
+use serde_json::json;
+
+pub async fn handle(query: Query, request: &Request) -> AnswerResult {
+    let data = obj(json!({ "id": query.val("id") }));
+    request.request("/api/vipmall/albumproduct/detail", data, create_option(&query, "weapi")).await
+}
