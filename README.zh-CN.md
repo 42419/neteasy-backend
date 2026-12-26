@@ -22,16 +22,15 @@
 | `server.js`            | `src/server.rs`           | HTTP 路由、query/cookie 处理、Set-Cookie              |
 | `generateConfig.js`    | `src/generate_config.rs`  | 匿名 token 与 xeapi 公钥的启动初始化                  |
 
-对照的上游版本：NeteaseCloudMusicApi 4.41.1（`75bf2e5`）。
+对照的上游版本：NeteaseCloudMusicApi 4.42.1（`9140952`）。
 
 维护约定：新增或修改接口时，先找到上游对应的文件，保持文件名、函数职责和参数命名一致，
 这样上游更新时可以按文件逐个对照移植。
 
 ## 约定：以上游为准
 
-> 原 NeteaseCloudMusicApi 仓库因版权问题被警告并清空，现在的参照源码是 fork [42419/api-enhanced](https://github.com/42419/api-enhanced)
->（切换时 `module/`、`server.js`、`util/config.json` 与原上游完全一致），CI 通过 `UPSTREAM_REPO` 读取它。
-> 原作者的署名和 MIT 声明仍保留在 `LICENSE` 和 `NOTICE` 里。
+> 参照源码为 [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi) 4.42.1，
+> CI 通过 `UPSTREAM_REPO` 读取它；原作者的署名和 MIT 声明仍保留在 `LICENSE` 和 `NOTICE` 里。
 
 路由、请求路径、加密方式和参数一律以 NeteaseCloudMusicApi 的源码为准，不按截图或别的文档写（那些只用来决定「要加哪些接口」）。
 `scripts/check_upstream_parity.py` 把这条约定变成自动检查：每个已移植的模块在上游必须存在，路由必须符合上游 `getModulesDefinitions`
@@ -72,7 +71,7 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 | `/recommend/songs`、`/personalized`、`/toplist`、`/banner`、`/album` | weapi / eapi | 已移植，国内网络实测通过 |
 | `/likelist`、`/like` | eapi / weapi | 已移植，国内网络实测通过 |
 | `/comment/new`、`/comment/like` | eapi / weapi | 已移植，国内网络实测通过 |
-| `/comment/add` | xeapi + checkToken v3 | 请求结构已移植（checkToken 反作弊未实现，未联网验证） |
+| `/comment/add` | xeapi + checkToken v3 | 已移植（反作弊 token 已实现，未联网验证） |
 
 首页用到的接口（给 Flutter 版用）：`homepage/block/page`、`homepage/dragon/ball`、`program/recommend`、
 `personalized/newsong`、`personalized/djprogram`、标签歌单、`style/*`、`dj/*`、`top/artists`、`toplist/artist`、
@@ -100,19 +99,17 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 取自 NeteaseCloudMusicApi 的延续仓库 MFC-Creations/NeteaseCloudMusicApi 4.42.1；请求由测试核对，只读接口已用游客身份联网抽检（部分需要登录的接口返回 301）。
 详见 [docs/content-api.md](docs/content-api.md)。
 
-另外按上游路由移植了 `/register/anonimous`、`/register/xeapikey`（启动初始化要用）。
-
-未移植：除上述接口外，上游 `module/` 里还剩 200 个接口（清单见 [docs/content-api.md](docs/content-api.md)）。
+其余 200 个接口（含登录、云盘、消息、主播/音乐人、播客、一起听、上传、NCBL `scrobble/v1`、反作弊 checkToken、neapi、解灰等）已按 MFC-Creations/NeteaseCloudMusicApi 4.42.1 全部移植，目前在 `docs/content-api.md` 的清单里可查看。
+`/register/anonimous`、`/register/xeapikey` 继续用于启动初始化。
 
 ## 与上游的差异
 
 - **启动**：先绑定端口，xeapi 公钥和游客 token 在后台初始化。设备 ID、xeapi 公钥、游客 token 缓存在
   `--data-dir`，下次启动直接复用，热启动即刻可用（首次冷启动期间的请求会等待初始化，最长 20 秒）。
-- `register_anonimous` 沿用已保存的设备 ID，不再每次调用都重新生成（xeapi 的 `sk` 与设备 ID 绑定）。
 - GET 响应缓存（2 分钟，对应上游的 apicache）做得更保守：只缓存白名单里读多写少的路由，缓存键包含全部参数和登录身份（`MUSIC_U`），
   带 `Set-Cookie` 或业务码不是 200 的响应一律不缓存。`--cache-ttl <秒>` 调整、`--no-cache` 关闭。没有 CORS 中间件、没有静态页面
   （只在本机回环地址给 App 用）。
-- 未移植：`linuxapi`、`neapi`、`checkToken`（反作弊 v2/v3；发评论相关接口按上游结构移植了，但未实现 checkToken，联网发/删/回复评论前需要补齐）、`unblock`、代理、随机国内 IP。
+- 仍未移植：`linuxapi` 加密方式与出站 HTTP 代理；`neapi`、`checkToken`（web/android 反作弊）、`unblock` 解灰和随机国内 IP 已按上游实现。
 - `/login/qr/check` 在上游失败时表现为 404（上游 catch 里引用了作用域外变量，会抛 ReferenceError）。
 
 ## 风控与随机中国 IP

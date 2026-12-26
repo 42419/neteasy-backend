@@ -28,7 +28,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         ("timestamp", timestamp),
         ("uid", String::new()),
     ];
-    let fail = |msg: &str| Answer::error(500, msg.to_string());
+    let fail = |_msg: &str| Answer::new(500, Value::Null, vec![]);
     let res = request
         .http()
         .post(format!("{API_DOMAIN}/api/bsr/sk/get"))
@@ -42,10 +42,16 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         .send()
         .await
         .map_err(|e| fail(&e.to_string()))?;
+    if !res.status().is_success() {
+        return Err(fail("xeapi public key request failed"));
+    }
     let bytes = res.bytes().await.map_err(|e| fail(&e.to_string()))?;
     let body: Value = serde_json::from_slice(&bytes).map_err(|e| fail(&e.to_string()))?;
     let data = body.get("data").cloned().unwrap_or(Value::Null);
-    let encrypted = data.get("encryptedData").and_then(Value::as_str);
+    let encrypted = data
+        .get("encryptedData")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty());
     if body.get("code").and_then(Value::as_i64) != Some(200) || encrypted.is_none() {
         return Err(fail("xeapi public key request failed"));
     }

@@ -1,6 +1,7 @@
 //! 对应 NeteaseCloudMusicApi 的 `util/option.js`：单次请求的选项。
 
 use super::index::{Cookie, Query};
+use indexmap::IndexMap;
 use serde_json::Value;
 
 #[derive(Clone, Debug, Default)]
@@ -15,8 +16,14 @@ pub struct Options {
     pub random_cn_ip: Option<bool>,
     pub e_r: Option<Value>,
     pub domain: String,
+    /// 反作弊模式：none/web/android/random/fixed（由 query.anticheat 覆盖 endpoint 默认值）
+    pub anticheat: String,
     pub check_token: String,
+    /// 额外请求头（上游 `options.headers`）
+    pub headers: IndexMap<String, String>,
     pub timeout_ms: u64,
+    /// neapi 遇到 777/999 时是否已经刷新配置并重试过
+    pub neapi_retried: bool,
 }
 
 /// 对应 `createOption(query, crypto = '', checkToken = false)`
@@ -24,7 +31,7 @@ pub fn create_option(query: &Query, crypto: &str) -> Options {
     create_option_with(query, crypto, "")
 }
 
-pub fn create_option_with(query: &Query, crypto: &str, check_token: &str) -> Options {
+pub fn create_option_with(query: &Query, crypto: &str, endpoint_mode: &str) -> Options {
     let crypto = query.truthy("crypto").unwrap_or(crypto).to_string();
     let cookie = if !query.cookie.is_empty() {
         query.cookie.clone()
@@ -47,13 +54,17 @@ pub fn create_option_with(query: &Query, crypto: &str, check_token: &str) -> Opt
         }),
         e_r: query.truthy("e_r").map(|s| Value::String(s.to_string())),
         domain: query.get("domain").unwrap_or("").to_string(),
-        check_token: query
-            .truthy("checkToken")
-            .unwrap_or(check_token)
+        anticheat: query
+            .get("anticheat")
+            .filter(|v| !v.is_empty())
+            .unwrap_or(endpoint_mode)
             .to_string(),
+        check_token: query.get("checkToken").unwrap_or("").to_string(),
+        headers: IndexMap::new(),
         timeout_ms: query
             .get("timeout")
             .and_then(|t| t.parse().ok())
             .unwrap_or(0),
+        neapi_retried: false,
     }
 }

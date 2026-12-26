@@ -2,7 +2,7 @@
 //! 并把响应解密、规整成 [`Answer`]。
 //!
 //! 支持的加密方式：`weapi`、`eapi`、`api`、`xeapi`（neteasy 应用用到的）。
-//! `linuxapi` / `neapi` / `checkToken`（反作弊）有意不移植。
+//! `linuxapi` 加密与出站代理未移植；neapi、checkToken（反作弊）、unblock 已按上游实现。
 
 use super::config::*;
 use super::crypto::{self, XeapiOptions, XeapiPublicKey};
@@ -104,6 +104,8 @@ struct State {
     wnmcid: String,
     /// 对应上游的 `global.cnIp`：启动时生成一次，整个运行期复用，避免同一会话里 IP 来回变
     cn_ip: String,
+    /// 对应上游的全局 `neapiUserStatus`（响应头 X-USER-STATUS）
+    neapi_user_status: String,
 }
 
 struct Inner {
@@ -113,6 +115,7 @@ struct Inner {
     ready: watch::Sender<bool>,
     /// 服务器级默认：是否一律用随机中国 IP 填充 X-Real-IP（单次请求可用 `randomCNIP` 覆盖）
     random_cn_ip_default: AtomicBool,
+    neapi_refreshing: AtomicBool,
 }
 
 /// 请求管线的共享句柄，克隆开销很小。
@@ -131,6 +134,7 @@ pub struct Prepared {
     pub crypto: String,
     pub use_e_r: bool,
     pub use_xeapi: bool,
+    pub use_neapi: bool,
     /// 是否需要探测 NMTID（eapi 且还没有 NMTID）
     pub nmtid_probe: bool,
 }
@@ -203,6 +207,7 @@ impl Request {
                 }),
                 ready,
                 random_cn_ip_default: AtomicBool::new(false),
+                neapi_refreshing: AtomicBool::new(false),
             }),
             wait_ready: true,
         }
@@ -218,6 +223,10 @@ impl Request {
 
     pub fn http(&self) -> &reqwest::Client {
         &self.inner.http
+    }
+
+    pub fn data_dir(&self) -> &std::path::Path {
+        &self.inner.data_dir
     }
 
     pub fn device_id(&self) -> String {
@@ -285,7 +294,7 @@ impl Request {
         let _ = tokio::time::timeout(Duration::from_secs(20), rx.wait_for(|v| *v)).await;
     }
 
-    fn process_cookie(&self, cookie: &Cookie, crypto: &str) -> Cookie {
+    fn process_cookie(&self, cookie: &Cookie, crypto: &str, anticheat: &str) -> Cookie {
         let st = self.inner.state.read().unwrap();
         let nuid = random_hex(32);
         let os = os_map(cookie.get("os").map(|s| s.as_str()).unwrap_or("pc"));
@@ -303,14 +312,20 @@ impl Request {
         );
         c.insert("WNMCID".into(), pick(cookie, "WNMCID", st.wnmcid.clone()));
         c.insert("WEVNSM".into(), pick(cookie, "WEVNSM", "1.0.0".into()));
-        c.insert("osver".into(), pick(cookie, "osver", os.osver.into()));
-        c.insert(
-            "deviceId".into(),
-            pick(cookie, "deviceId", st.device_id.clone()),
-        );
-        c.insert("os".into(), pick(cookie, "os", os.os.into()));
-        c.insert("channel".into(), pick(cookie, "channel", os.channel.into()));
-        c.insert("appver".into(), pick(cookie, "appver", os.appver.into()));
+        if anticheat == "web" {
+            for k in APP_DEVICE_COOKIE_KEYS {
+                c.shift_remove(*k);
+            }
+        } else {
+            c.insert("osver".into(), pick(cookie, "osver", os.osver.into()));
+            c.insert(
+                "deviceId".into(),
+                pick(cookie, "deviceId", st.device_id.clone()),
+            );
+            c.insert("os".into(), pick(cookie, "os", os.os.into()));
+            c.insert("channel".into(), pick(cookie, "channel", os.channel.into()));
+            c.insert("appver".into(), pick(cookie, "appver", os.appver.into()));
+        }
         if let Some(n) = cookie.get("NMTID").filter(|v| !v.is_empty()) {
             c.insert("NMTID".into(), n.clone());
         } else if !st.nmtid.is_empty() {
@@ -344,6 +359,11 @@ impl Request {
             "Content-Type".into(),
             "application/x-www-form-urlencoded".into(),
         )];
+        for (k, v) in &options.headers {
+            if !headers.iter().any(|(hk, _)| hk.eq_ignore_ascii_case(k)) {
+                headers.push((k.clone(), v.clone()));
+            }
+        }
         // 上游的取值顺序：显式 realIP > 随机中国 IP（randomCNIP 或服务器默认）> 客户端地址；
         // 客户端地址是本机 IPv6 回环（::1）时同样用随机中国 IP
         let ip = if !options.real_ip.is_empty() {
@@ -357,7 +377,8 @@ impl Request {
             headers.push(("X-Real-IP".into(), ip.clone()));
             headers.push(("X-Forwarded-For".into(), ip));
         }
-        let cookie = self.process_cookie(&options.cookie, &crypto_mode);
+        let cookie = self.process_cookie(&options.cookie, &crypto_mode, &options.anticheat);
+        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("cookie"));
         headers.push(("Cookie".into(), cookie_obj_to_string(&cookie)));
         let csrf = cookie.get("__csrf").cloned().unwrap_or_default();
         let now = now_ms();
@@ -388,6 +409,7 @@ impl Request {
 
         let url;
         let mut form: Vec<(String, String)> = Vec::new();
+        let mut body_override: Option<String> = None;
         match crypto_mode.as_str() {
             "weapi" => {
                 set(&mut headers, "Referer", domain_or(DOMAIN));
@@ -476,6 +498,94 @@ impl Request {
                 form.push(("S".into(), out.s));
                 form.push(("R".into(), out.r));
             }
+            "neapi" => {
+                let key_path = self.inner.data_dir.join("neapi_key");
+                let stored = crate::util::neapi::load_neapi_key_from(&key_path)
+                    .ok_or_else(|| Answer::new(500, Value::Null, vec![]))?;
+                let key = crate::util::neapi::stored_to_key(&stored)
+                    .map_err(|_| Answer::new(500, Value::Null, vec![]))?;
+                // 超过 circleTime 时后台刷新，本次仍使用现有配置（与上游一致）
+                let circle_ms = stored.circle_time.as_ref().and_then(|v| {
+                    v.as_u64()
+                        .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+                });
+                if let Some(ms) = circle_ms {
+                    if now_ms() as u64 >= stored.fetched_at.saturating_add(ms)
+                        && self
+                            .inner
+                            .neapi_refreshing
+                            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                            .is_ok()
+                    {
+                        let req = self.clone();
+                        let version = stored.version.to_string();
+                        tokio::spawn(async move {
+                            let mut q = Query::default();
+                            q.params.insert("version".into(), version);
+                            q.params.insert("behavior".into(), "update".into());
+                            let _ = crate::module::register_neapikey::handle(q, &req).await;
+                            req.inner.neapi_refreshing.store(false, Ordering::SeqCst);
+                        });
+                    }
+                }
+                let get = |k: &str| cookie.get(k).cloned().unwrap_or_default();
+                let nz = |s: String, d: &str| if s.is_empty() { d.to_string() } else { s };
+                let mut nc: Vec<(String, String)> = Vec::new();
+                nc.push(("osver".into(), get("osver")));
+                nc.push(("deviceId".into(), get("deviceId")));
+                nc.push(("os".into(), get("os")));
+                nc.push(("appver".into(), get("appver")));
+                nc.push(("versioncode".into(), nz(get("versioncode"), "140")));
+                nc.push(("mobilename".into(), get("mobilename")));
+                nc.push((
+                    "buildver".into(),
+                    nz(get("buildver"), &now.to_string()[..10]),
+                ));
+                nc.push(("resolution".into(), nz(get("resolution"), "1920x1080")));
+                nc.push(("__csrf".into(), csrf.clone()));
+                nc.push(("channel".into(), get("channel")));
+                nc.push((
+                    "requestId".into(),
+                    format!("{}_{:04}", now, rand::random::<u32>() % 1000),
+                ));
+                if !get("MUSIC_U").is_empty() {
+                    nc.push(("MUSIC_U".into(), get("MUSIC_U")));
+                }
+                if !get("MUSIC_A").is_empty() {
+                    nc.push(("MUSIC_A".into(), get("MUSIC_A")));
+                }
+                let header_cookie = nc
+                    .iter()
+                    .map(|(k, v)| {
+                        format!("{}={}", encode_uri_component(k), encode_uri_component(v))
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                set(&mut headers, "Cookie", header_cookie);
+                set(&mut headers, "User-Agent", ua_or(UA_API_ANDROID));
+                set(
+                    &mut headers,
+                    "content-type",
+                    "application/x-www-form-urlencoded;charset=utf-8".into(),
+                );
+                set(&mut headers, "X-ER", key.version.to_string());
+                let user_status = self.inner.state.read().unwrap().neapi_user_status.clone();
+                if !user_status.is_empty() {
+                    set(&mut headers, "X-USER-STATUS", user_status);
+                }
+                let mut neapi_body = data.clone();
+                neapi_body.remove("e_r");
+                let pairs: Vec<(String, String)> = neapi_body
+                    .iter()
+                    .map(|(k, v)| (k.clone(), js_string(v)))
+                    .collect();
+                let raw_form = serde_urlencoded::to_string(&pairs).unwrap_or_default();
+                body_override = Some(
+                    crate::util::neapi::encrypt_neapi(&raw_form, &key)
+                        .map_err(|_| Answer::new(500, Value::Null, vec![]))?,
+                );
+                url = format!("{}/neapi/{}", domain_or(NEAPI_DOMAIN), strip_api(uri));
+            }
             "eapi" | "api" => {
                 let get = |k: &str| cookie.get(k).cloned().unwrap_or_default();
                 let nz = |s: String, d: &str| if s.is_empty() { d.to_string() } else { s };
@@ -552,13 +662,15 @@ impl Request {
                     .map(|v| v.is_empty())
                     .unwrap_or(true)
         };
-        let body = serde_urlencoded::to_string(&form).unwrap_or_default();
+        let body =
+            body_override.unwrap_or_else(|| serde_urlencoded::to_string(&form).unwrap_or_default());
         let use_e_r = (crypto_mode == "eapi" || crypto_mode == "weapi") && e_r;
         Ok(Prepared {
             url,
             headers,
             body,
             use_xeapi: crypto_mode == "xeapi",
+            use_neapi: crypto_mode == "neapi",
             crypto: crypto_mode,
             use_e_r,
             nmtid_probe,
@@ -602,14 +714,55 @@ impl Request {
         }
     }
 
+    async fn refresh_neapi_key(&self) {
+        if self
+            .inner
+            .neapi_refreshing
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            for _ in 0..200 {
+                if !self.inner.neapi_refreshing.load(Ordering::SeqCst) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            return;
+        }
+        let version =
+            crate::util::neapi::load_neapi_key_from(&self.inner.data_dir.join("neapi_key"))
+                .map(|s| s.version.to_string())
+                .unwrap_or_default();
+        let mut q = Query::default();
+        if !version.is_empty() {
+            q.params.insert("version".into(), version);
+        }
+        q.params.insert("behavior".into(), "update".into());
+        let _ = crate::module::register_neapikey::handle(q, self).await;
+        self.inner.neapi_refreshing.store(false, Ordering::SeqCst);
+    }
+
     async fn request_once(
         &self,
         uri: &str,
-        data: Map<String, Value>,
+        mut data: Map<String, Value>,
         options: &Options,
     ) -> AnswerResult {
         self.wait_until_ready().await;
-        let prepared = self.prepare(uri, data, options)?;
+        let token =
+            crate::util::anticheat::get_token(&options.anticheat, &options.check_token).await?;
+        if token.is_empty() {
+            data.remove("checkToken");
+        } else {
+            data.insert("checkToken".into(), Value::String(token.clone()));
+        }
+        let mut prepared = self.prepare(uri, data.clone(), options)?;
+        prepared
+            .headers
+            .retain(|(k, _)| !k.eq_ignore_ascii_case("x-anticheattoken"));
+        if !token.is_empty() {
+            prepared.headers.push(("X-antiCheatToken".into(), token));
+        }
         let mut rb = self
             .inner
             .http
@@ -626,6 +779,22 @@ impl Request {
             .await
             .map_err(|e| Answer::error(502, e.to_string()))?;
         let res_status = res.status().as_u16();
+        if prepared.use_neapi {
+            let user_status = res
+                .headers()
+                .get("x-user-status")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .to_string();
+            self.inner.state.write().unwrap().neapi_user_status = user_status.clone();
+            if (user_status == "777" || user_status == "999") && !options.neapi_retried {
+                drop(res);
+                self.refresh_neapi_key().await;
+                let mut retried = options.clone();
+                retried.neapi_retried = true;
+                return Box::pin(self.request_once(uri, data, &retried)).await;
+            }
+        }
         let set_cookies: Vec<String> = res
             .headers()
             .get_all(reqwest::header::SET_COOKIE)
@@ -666,6 +835,15 @@ impl Request {
                 st.xeapi_session_key = key;
             }
             crypto::xeapi_res_decrypt(&bytes).map_err(|e| e.to_string())
+        } else if prepared.use_neapi {
+            match crate::util::neapi::load_neapi_key_from(&self.inner.data_dir.join("neapi_key"))
+                .and_then(|s| crate::util::neapi::stored_to_key(&s).ok())
+            {
+                Some(stored) => {
+                    crate::util::neapi::decrypt_neapi(&String::from_utf8_lossy(&bytes), &stored)
+                }
+                None => Err("neapi config is missing".to_string()),
+            }
         } else if prepared.use_e_r {
             crypto::eapi_res_decrypt(&bytes, false).map_err(|e| e.to_string())
         } else {
@@ -706,6 +884,22 @@ impl Request {
         }
     }
 }
+
+/// 上游 `request.js` 中 web 反作弊模式会移除的 App 设备 Cookie。
+pub const APP_DEVICE_COOKIE_KEYS: &[&str] = &[
+    "deviceId",
+    "sDeviceId",
+    "os",
+    "osver",
+    "appver",
+    "versioncode",
+    "mobilename",
+    "buildver",
+    "resolution",
+    "screenType",
+    "brand",
+    "channel",
+];
 
 pub type Headers = IndexMap<String, String>;
 

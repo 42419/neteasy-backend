@@ -18,6 +18,7 @@ const SPECIAL_ROUTES: &[(&str, &str)] = &[
     ("daily_signin", "/daily_signin"),
     ("fm_trash", "/fm_trash"),
     ("personal_fm", "/personal_fm"),
+    ("rep_ugc_user_collect_vip", "/rep/ugc/user/collect-vip"),
 ];
 
 /// 模块标识符 → 路由，规则与上游 `getModulesDefinitions` 完全一致。
@@ -315,6 +316,207 @@ modules! {
     yunbei_tasks,
     yunbei_tasks_todo,
     yunbei_today,
+    activate_init_profile,
+    ad_get,
+    ad_listening_rights,
+    ad_listening_rights_gain,
+    aidj_content_rcmd,
+    api,
+    audio_match,
+    avatar_upload,
+    banner_v3,
+    batch,
+    broadcast_sub,
+    calendar,
+    captcha_safe_sent,
+    captcha_sent,
+    captcha_sent_v1,
+    captcha_verify,
+    cellphone_existence_check,
+    chart_detail,
+    chart_song_detail,
+    check_music,
+    cloud,
+    cloud_import,
+    cloud_lyric_get,
+    cloud_match,
+    cloud_upload_complete,
+    cloud_upload_token,
+    countries_code_list,
+    creator_authinfo_get,
+    daily_signin,
+    decrypt,
+    device_kickoff,
+    device_list,
+    deviceinfo_center_upload,
+    digitalAlbum_detail,
+    digitalAlbum_ordering,
+    digitalAlbum_sales,
+    dislike_list,
+    djRadio_top,
+    dj_banner,
+    dj_category_excludehot,
+    dj_category_list,
+    dj_category_recommend,
+    dj_catelist,
+    dj_difm_all_style_channel,
+    dj_difm_channel_subscribe,
+    dj_difm_channel_unsubscribe,
+    dj_difm_playing_tracks_list,
+    dj_difm_subscribe_channels_get,
+    dj_hot,
+    dj_paygift,
+    dj_personalize_recommend,
+    dj_program_toplist_hours,
+    dj_radio_hot,
+    dj_recommend_type,
+    dj_sub,
+    dj_subscriber,
+    dj_today_perfered,
+    dj_toplist,
+    dj_toplist_hours,
+    dj_toplist_newcomer,
+    dj_toplist_pay,
+    dj_toplist_popular,
+    eapi_decrypt,
+    event_del,
+    event_forward,
+    event_privacy,
+    fans_group_detail,
+    fans_group_feed_recommend,
+    fans_group_user_group_detail,
+    fans_group_user_groups,
+    fanscenter_basicinfo_age_get,
+    fanscenter_basicinfo_gender_get,
+    fanscenter_basicinfo_province_get,
+    fanscenter_overview_get,
+    fanscenter_trend_list,
+    get_userids,
+    history_recommend_songs,
+    history_recommend_songs_detail,
+    hug_comment,
+    inner_version,
+    lbs_city_code,
+    listentogether_accept,
+    listentogether_end,
+    listentogether_heatbeat,
+    listentogether_play_command,
+    listentogether_room_check,
+    listentogether_room_create,
+    listentogether_status,
+    listentogether_sync_list_command,
+    listentogether_sync_playlist_get,
+    login,
+    login_cellphone,
+    login_refresh,
+    logout,
+    middle_play_do_lottery,
+    middle_play_lottery_remain_chance,
+    mlog_music_rcmd,
+    mlog_to_video,
+    mlog_url,
+    msg_comments,
+    msg_forwards,
+    msg_notices,
+    msg_private,
+    msg_private_history,
+    msg_recentcontact,
+    musician_cloudbean,
+    musician_cloudbean_obtain,
+    musician_data_overview,
+    musician_play_trend,
+    musician_sign,
+    musician_tasks,
+    musician_tasks_new,
+    musician_vip_tasks,
+    nickname_check,
+    pl_count,
+    playlist_cover_update,
+    playmode_song_vector,
+    radio_fm_personal,
+    radio_fm_personal_mode,
+    radio_fm_trash,
+    radio_like_v1,
+    radio_sport_get,
+    rebind,
+    register_cellphone,
+    register_checktoken_android,
+    register_checktoken_web,
+    register_neapikey,
+    related_playlist,
+    relay_play_state_submit,
+    rep_ugc_activity_collect,
+    rep_ugc_activity_get,
+    rep_ugc_exam_info_get,
+    rep_ugc_exam_question_single_get,
+    rep_ugc_exam_result_get,
+    rep_ugc_exam_start,
+    rep_ugc_exam_submit,
+    rep_ugc_user_collect_vip,
+    rep_ugc_user_get,
+    rep_ugc_user_sign,
+    rep_ugc_user_vip,
+    sati_resource_list,
+    sati_resource_list_more,
+    sati_resource_sub,
+    sati_resource_sub_list,
+    sati_tag_list,
+    sati_timescene_resources_get,
+    scrobble_v1,
+    send_album,
+    send_playlist,
+    send_song,
+    send_text,
+    setting,
+    share_resource,
+    sheet_list,
+    sheet_preview,
+    sign_happy_info,
+    simi_mv,
+    song_url_match,
+    starpick_comments_summary,
+    summary_annual,
+    thinktank_audit_resource_detail,
+    thinktank_audit_resource_update,
+    threshold_detail_get,
+    ugc_album_get,
+    ugc_artist_get,
+    ugc_artist_search,
+    ugc_detail,
+    ugc_mv_get,
+    ugc_song_get,
+    ugc_user_devote,
+    user_audio,
+    user_bindingcellphone,
+    user_cloud_del,
+    user_event_all,
+    user_playlist_create,
+    user_replacephone,
+    user_social_status_edit,
+    user_social_status_support,
+    user_update,
+    verify_getQr,
+    verify_qrcodestatus,
+    vip_growthpoint_get,
+    vip_growthpoint_getall,
+    vip_sign,
+    voice_delete,
+    voice_detail,
+    voice_lyric,
+    voice_upload,
+    voicelist_list_search,
+    voicelist_search,
+    voicelist_trans,
+    weblog,
+    yunbei_expense,
+    yunbei_rcmd_song,
+    yunbei_rcmd_song_history,
+    yunbei_receipt,
+    yunbei_sign,
+    yunbei_task_finish,
+    yunbei_task_finish_v1,
+    yunbei_task_recommend_song,
+
 }
 
 #[cfg(test)]
@@ -2326,9 +2528,21 @@ mod tests {
 
     #[tokio::test]
     async fn port_batch_modules_send_the_expected_path_crypto_and_params() {
+        let anticheat_routes = ["/comment", "/playlist/subscribe", "/song/like"];
         for (route, params, want_path, want_data) in port_cases() {
-            let (path, data) = call(route, &params).await;
+            let (path, mut data) = call(route, &params).await;
             assert_eq!(path, want_path, "{route}: 请求路径/加密方式不对");
+            if anticheat_routes.contains(&route) {
+                let token = data
+                    .as_object()
+                    .and_then(|o| o.get("checkToken"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                assert!(!token.is_empty(), "{route}: 缺少 Android 反作弊 checkToken");
+                if let Some(obj) = data.as_object_mut() {
+                    obj.remove("checkToken");
+                }
+            }
             assert_eq!(data, want_data, "{route}: 请求参数不对");
         }
     }
@@ -2402,5 +2616,104 @@ mod tests {
         let answer = result.unwrap();
         assert_eq!(answer.status, 500);
         assert_eq!(answer.body["msg"], "不支持此方式调用,只支持id调用");
+    }
+}
+
+#[cfg(test)]
+mod new_module_cases {
+    use super::registry;
+    use crate::util::index::Query;
+    use crate::util::request::Request;
+    use serde_json::Value;
+
+    const SECRET: [u8; 16] = *b"abcdefghijklmnop";
+    const RESPONSE: &str = r#"{"code":200,"songId":456,"songid":456,"needUpload":false,"msg":"ok","message":"ok","more":false,"events":[],"size":0,"lasttime":null,"data":[{"code":200,"songId":456,"url":"https://example.com/a.mp3","id":456}],"result":{"objectKey":"dir/objkey","resourceId":"rid","token":"tok","docId":"did"},"account":{"id":456},"profile":{"userId":456}}"#;
+
+    fn strip_request_fields(mut data: Value) -> Value {
+        if let Value::Object(m) = &mut data {
+            for k in ["e_r", "csrf_token", "header", "checkToken"] {
+                m.remove(k);
+            }
+        }
+        data
+    }
+
+    /// 用上游 NeteaseCloudMusicApi 录制下来的请求夹具，验证新增模块的路径、加密方式和请求参数。
+    #[tokio::test]
+    async fn new_modules_match_upstream_request_snapshots() {
+        crate::util::crypto::TEST_SECRET.with(|c| c.set(Some(SECRET)));
+        let cases: Value =
+            serde_json::from_str(include_str!("../../tests/new_module_cases.json")).unwrap();
+        let reg = registry();
+        let cases = cases.as_array().unwrap();
+        assert_eq!(cases.len(), 178);
+        for case in cases {
+            let ident = case["ident"].as_str().unwrap();
+            let (_, route, handler) = reg
+                .iter()
+                .find(|(name, _, _)| *name == ident)
+                .unwrap_or_else(|| panic!("没有注册模块 {ident}"));
+            let expected = case["calls"].as_array().unwrap();
+            let (port, seen) = crate::test_support::fake_netease(vec![RESPONSE]);
+            let dir = std::env::temp_dir().join(format!(
+                "neteasy-new-{}-{}",
+                rand::random::<u32>(),
+                ident
+            ));
+            let request = Request::new(dir);
+            request.mark_ready();
+            let secret = x25519_dalek::StaticSecret::from([7u8; 32]);
+            request.set_xeapi_public_key(
+                &crate::util::crypto::XeapiPublicKey {
+                    public_key_b64: base64::Engine::encode(
+                        &base64::engine::general_purpose::STANDARD,
+                        x25519_dalek::PublicKey::from(&secret).as_bytes(),
+                    ),
+                    version: "v1".into(),
+                    sk: "sk".into(),
+                },
+                "DEV",
+            );
+            let mut query = Query::default();
+            for (k, v) in case["params"].as_object().unwrap() {
+                if let Some(s) = v.as_str() {
+                    query.params.insert(k.clone(), s.to_string());
+                }
+            }
+            query
+                .params
+                .insert("domain".into(), format!("http://127.0.0.1:{port}"));
+            let _ = handler(query, &request).await;
+            let captured = seen.lock().unwrap().clone();
+            assert_eq!(
+                captured.len(),
+                expected.len(),
+                "{ident} ({route}) 请求次数与上游不一致"
+            );
+            for (cap, want) in captured.iter().zip(expected) {
+                let crypto = want["crypto"].as_str().unwrap();
+                let uri = want["uri"].as_str().unwrap();
+                let want_path = format!("/{crypto}{uri}");
+                assert_eq!(cap.path, want_path, "{ident} 请求路径不一致");
+                if crypto == "xeapi" {
+                    assert!(
+                        cap.field("C").is_some() && cap.field("S").is_some(),
+                        "{ident} xeapi 缺少 C/S 字段"
+                    );
+                    continue;
+                }
+                let params_field = cap.field("params").expect("缺少 params 字段");
+                let data = if crypto == "weapi" {
+                    crate::util::crypto::test_decrypt::weapi_params(params_field, &SECRET)
+                } else {
+                    crate::util::crypto::test_decrypt::eapi_params(params_field).1
+                };
+                assert_eq!(
+                    strip_request_fields(data),
+                    want["data"],
+                    "{ident} 请求参数不一致"
+                );
+            }
+        }
     }
 }

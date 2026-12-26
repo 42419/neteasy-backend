@@ -1,6 +1,6 @@
-# 核心内容接口移植（常用优先批次）
+# 内容接口移植（461 个）
 
-本轮按「常用优先一批（约 80–120 个）」的范围，从 [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi) 4.42.1（NeteaseCloudMusicApi 的延续仓库）移植了 **116 个**核心音乐内容接口：歌曲、专辑、歌手、歌单、评论、MV、视频、搜索、榜单、推荐/相似/曲风/相关。
+从 [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi) 4.42.1 移植了上游全部 **461 个** HTTP 接口（包含此前已分批完成的首页、个人页、播放页、关注页等接口）。第一批 116 个为常用核心音乐内容接口（歌曲、专辑、歌手、歌单、评论、MV、视频、搜索、榜单、推荐/相似/曲风/相关）；本轮补齐的剩余 200 个也已完成 1:1 逻辑移植。
 
 约定与已有模块相同：一个接口一个文件（`src/module/<上游文件名>.rs`），路由仍按上游 `getModulesDefinitions` 的规则（文件名里的 `_` 换成 `/`），请求路径、加密方式和参数命名逐项对照上游源码。
 
@@ -11,7 +11,8 @@
   - `/song/url` 按请求里的 `id` 顺序排序 `data`；
   - `/song/url/v1/302` 拿到真实 URL 时返回 302（`Location` 头），拿不到时回退到 `/song/enhance/player/url/v1`；
   - `/top/list` 传 `idx` 时按上游返回 500 提示。
-- **静态检查**：`cargo fmt`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（59 个单元测试 + 8 个加密对拍测试）、`scripts/check_upstream_parity.py` 全部通过。
+- **静态检查**：`cargo fmt`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（67 个单元测试 + 8 个加密对拍测试）、`scripts/check_upstream_parity.py` 全部通过。
+- **新增 200 个接口的对照**：`tests/new_module_cases.json` 保存了从上游 Node 版录制下来的 178 个新增模块的请求快照（路径、加密方式、请求参数），由单元测试自动逐项比对；反作弊 token、NCBL 加密、HTML 解析另有固定向量/结构测试。其余模块涉及文件上传、外部直连音频源或动态时间戳，已按上游源码逐行核对。
 - **游客联网抽检**：在能访问网易云服务器的环境中，对约 50 个只读路由以游客身份调用，以下接口返回业务 `code: 200`（抽查通过）：
   `/album/newest`、`/album/new`、`/album/list`、`/album/list/style`、`/artist/album`、`/artist/list`、`/artist/songs`、`/artist/detail/dynamic`、`/artist/fans`、`/artist/follow/count`、`/artist/mv`、`/artists`、`/comment/hot`、`/comment/playlist`、`/comment/dj`、`/comment/mv`、`/comment/video`、`/comment/default/text`、`/comment/hotwall/square/info`、`/mv/all`、`/mv/first`、`/mv/exclusive/rcmd`、`/mv/detail/info`、`/personalized/mv`、`/personalized/privatecontent`、`/personalized/privatecontent/list`、`/playlist/category/list`、`/playlist/detail/dynamic`、`/playlist/detail/rcmd/get`、`/playlist/highquality/tags`、`/song/url`、`/song/download/url`、`/song/music/detail`、`/song/simi/get`、`/song/copyright/rcmd`、`/song/url/ncmget`、`/search/suggest/pc`、`/search/hot/ids`、`/style/album`、`/top/album`、`/toplist/detail`、`/toplist/detail/v2`、`/related/allvideo`。
   `/song/url/v1/302` 的第一次下载地址请求在游客下无 URL，回退到 `/song/enhance/player/url/v1` 时触发 `-460` 风控，未能完成真实 302 的联网验证（302/回退逻辑有单元测试覆盖）。
@@ -19,11 +20,10 @@
 
 ## 已知限制 / 与上游的差异
 
-- `/comment/add`、`/comment/reply`、`/comment`（`t=1/2`）按上游源码移植为 xeapi + checkToken v3，但 Rust 版仍未实现 `checkToken` 反作弊（见 README「与上游的差异」）；请求路径和参数与上游一致，联网发评论前需要补 checkToken。
-- `/song/url/match`（依赖 `@neteasecloudmusicapienhanced/unblockmusic-utils` 与代理）和 `/playlist/cover/update`（依赖 upload 插件处理图片上传）不在本批，仍留在未移植清单里。
+- `/comment/add`、`/comment/reply`、`/comment`（`t=1/2`）按上游源码移植为 xeapi + checkToken v3，web/android 反作弊 token 已按上游实现；未联网验证写操作。
+- `/song/url/match`（解灰）与 `/playlist/cover/update`（图片上传）已在后续批次中完成移植。
 - `/playlist/import/name/task/create` 未传 `playlistName` 时，上游会用 `new Date().toLocaleString()` 生成默认名；Rust 版简化成固定前缀 `导入音乐`（无日期部分），其余字段一致。
-- 本批 3 个接口按新版上游（MFC-Creations 4.42.1）实现，CI 参照的 `42419/api-enhanced` 还是较早快照，已在 `scripts/check_upstream_parity.py` 的 `KNOWN_DIFFERENCES` 里登记：
-  `search_hot_detail_v1`、`search_hot_ids`（参照 fork 尚未收录）、`song_like`（4.42.1 改为 eapi + android 并新增可选参数）。
+- CI 与对照脚本直接以 MFC-Creations/NeteaseCloudMusicApi 4.42.1 为参照；`known differences` 里只剩有意保留的 `register_xeapikey` 差异说明。
 - 新路由暂未加入 `server.rs` 的 GET 响应缓存白名单（`CACHEABLE_ROUTES`），是否需要缓存后续按调用频率再定。
 
 ## 本批接口清单（116 个）
@@ -194,9 +194,9 @@
 | `/simi/user` | weapi | 只读 | `module/simi_user.js` |
 | `/style/album` | weapi | 只读 | `module/style_album.js` |
 
-## 仍未移植的接口（200 个）
+## 后续补齐的 200 个接口
 
-以下以 MFC-Creations/NeteaseCloudMusicApi 4.42.1 的 `module/` 为基准，去掉已移植的 261 个后剩余 200 个（包括 `song_url_match`、`playlist_cover_update`）：
+以下清单以 MFC-Creations/NeteaseCloudMusicApi 4.42.1 的 `module/` 为基准，现已全部移植（含 `song_url_match`、`playlist_cover_update`）：
 
 `activate_init_profile`, `ad_get`, `ad_listening_rights`, `ad_listening_rights_gain`, `aidj_content_rcmd`, `api`
 

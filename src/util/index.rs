@@ -85,6 +85,22 @@ pub fn generate_chain_id(cookie: &Cookie) -> String {
     format!("v1_{}_web_login_{}", device, now_ms())
 }
 
+/// JS `parseInt(str)` 的常用子集：忽略前导空白，读取可选正负号和连续数字，失败返回 None。
+pub fn js_parse_int(s: &str) -> Option<i64> {
+    let t = s.trim_start();
+    let (sign, rest) = match t.as_bytes().first() {
+        Some(b'-') => (-1i64, &t[1..]),
+        Some(b'+') => (1, &t[1..]),
+        _ => (1, t),
+    };
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() {
+        None
+    } else {
+        digits.parse::<i64>().ok().map(|n| n * sign)
+    }
+}
+
 pub fn now_ms() -> u128 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -183,9 +199,21 @@ pub fn generate_chinese_ip_with(rng: &mut impl Rng) -> String {
 
 /// 传给每个模块的 `query` 对象（上游：合并后的 req.query + req.body + 解析后的 cookie）。
 /// 请求参数都是字符串，和 Express 的 query 对象一致。
+/// 上传文件对象：对应上游 express-fileupload 的 `req.files.<name>` 单文件。
+#[derive(Clone, Debug, Default)]
+pub struct UploadFile {
+    pub name: String,
+    pub mimetype: String,
+    pub data: Vec<u8>,
+    pub size: usize,
+    pub md5: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Query {
     pub params: IndexMap<String, String>,
+    /// multipart/form-data 里的文件字段（上游 `req.files`）
+    pub files: IndexMap<String, UploadFile>,
     pub cookie: Cookie,
     /// HTTP 客户端的对端地址（上游的 `req.ip`）
     pub ip: String,
@@ -213,6 +241,11 @@ impl Query {
             .unwrap_or(default)
     }
 
+    /// 对应 `query.keyFile`（express-fileupload 上传的文件对象；缺失时返回 None）。
+    pub fn file(&self, key: &str) -> Option<&UploadFile> {
+        self.files.get(key)
+    }
+
     /// 用于字符串模板的 `query.key`（缺失时和 JS 一样得到 "undefined"）。
     pub fn js(&self, key: &str) -> String {
         self.get(key)
@@ -232,6 +265,28 @@ pub fn obj(v: Value) -> Data {
             m
         }
         _ => Data::new(),
+    }
+}
+
+/// 与 [`obj`] 相同，但保留 `null`（上游显式写 `|| null` 时 JSON.stringify 会输出 null）。
+pub fn data(v: Value) -> Data {
+    match v {
+        Value::Object(m) => m,
+        _ => Data::new(),
+    }
+}
+
+/// 递归去掉对象里的 null 字段（模拟 JS 的 undefined 在 JSON.stringify 中被省略）。
+pub fn strip_null(v: Value) -> Value {
+    match v {
+        Value::Object(m) => Value::Object(
+            m.into_iter()
+                .filter(|(_, v)| !v.is_null())
+                .map(|(k, v)| (k, strip_null(v)))
+                .collect(),
+        ),
+        Value::Array(a) => Value::Array(a.into_iter().map(strip_null).collect()),
+        other => other,
     }
 }
 

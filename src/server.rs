@@ -214,6 +214,91 @@ fn json_response(status: u16, body: &Value, cookies: &[String]) -> Response {
     res
 }
 
+fn parse_multipart(
+    body: &[u8],
+    boundary: &str,
+) -> (
+    Vec<(String, String)>,
+    indexmap::IndexMap<String, crate::util::index::UploadFile>,
+) {
+    let mut fields = Vec::new();
+    let mut files = indexmap::IndexMap::new();
+    let delim = format!("--{boundary}").into_bytes();
+    let mut pos = 0usize;
+    while let Some(found) = find_bytes(&body[pos..], &delim) {
+        let mut p = pos + found + delim.len();
+        if body.get(p..p + 2) == Some(b"--") {
+            break;
+        }
+        if body.get(p..p + 2) == Some(b"\r\n") {
+            p += 2;
+        }
+        let Some(header_rel) = find_bytes(&body[p..], b"\r\n\r\n") else {
+            break;
+        };
+        let header_end = p + header_rel;
+        let headers = String::from_utf8_lossy(&body[p..header_end]).into_owned();
+        let data_start = header_end + 4;
+        let next = find_bytes(&body[data_start..], &delim)
+            .map(|rel| data_start + rel)
+            .unwrap_or(body.len());
+        let mut data_end = next;
+        if data_end >= data_start + 2 && body.get(data_end - 2..data_end) == Some(b"\r\n") {
+            data_end -= 2;
+        }
+        let data = &body[data_start..data_end];
+        let mut name = String::new();
+        let mut filename: Option<String> = None;
+        let mut mimetype = "application/octet-stream".to_string();
+        for line in headers.split("\r\n") {
+            let lower = line.to_ascii_lowercase();
+            if lower.starts_with("content-disposition:") {
+                for part in line.split(';').skip(1) {
+                    let part = part.trim();
+                    if let Some(v) = part.strip_prefix("name=") {
+                        name = v.trim_matches('"').to_string();
+                    } else if let Some(v) = part.strip_prefix("filename=") {
+                        filename = Some(v.trim_matches('"').to_string());
+                    }
+                }
+            } else if lower.starts_with("content-type:") {
+                if let Some((_, v)) = line.split_once(':') {
+                    mimetype = v.trim().to_string();
+                }
+            }
+        }
+        if !name.is_empty() {
+            if let Some(fname) = filename {
+                let md5 = crate::util::crypto::md5_hex(data);
+                files.insert(
+                    name,
+                    crate::util::index::UploadFile {
+                        name: fname,
+                        mimetype,
+                        data: data.to_vec(),
+                        size: data.len(),
+                        md5,
+                    },
+                );
+            } else {
+                fields.push((name, String::from_utf8_lossy(data).into_owned()));
+            }
+        }
+        pos = next;
+        if pos <= data_start || pos >= body.len() {
+            break;
+        }
+    }
+    (fields, files)
+}
+
+fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return None;
+    }
+    haystack.windows(needle.len()).position(|w| w == needle)
+}
+
 fn parse_pairs(s: &str) -> Vec<(String, String)> {
     serde_urlencoded::from_str::<Vec<(String, String)>>(s).unwrap_or_default()
 }
@@ -278,17 +363,46 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
         .and_then(|v| v.to_str().ok())
         .map(|v| v.starts_with("application/json"))
         .unwrap_or(false);
-    let bytes = to_bytes(req.into_body(), 2 * 1024 * 1024)
+    let content_type = req
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let boundary = content_type
+        .split(';')
+        .find_map(|p| p.trim().strip_prefix("boundary="))
+        .map(|b| b.trim_matches('"').to_string());
+    let is_multipart = content_type.starts_with("multipart/form-data") && boundary.is_some();
+    let max_body = if is_multipart {
+        512 * 1024 * 1024
+    } else {
+        2 * 1024 * 1024
+    };
+    let bytes = to_bytes(req.into_body(), max_body)
         .await
         .unwrap_or_default();
-    let body_text = String::from_utf8_lossy(&bytes).into_owned();
+    let body_text = if is_multipart {
+        String::new()
+    } else {
+        String::from_utf8_lossy(&bytes).into_owned()
+    };
 
     // 对应上游的 Object.assign({}, req.query, req.body, { cookie })
     let mut params = indexmap::IndexMap::<String, String>::new();
+    let mut files = indexmap::IndexMap::<String, crate::util::index::UploadFile>::new();
     for (k, v) in parse_pairs(&query_str) {
         params.insert(k, v);
     }
-    if is_form {
+    if is_multipart {
+        if let Some(b) = boundary.as_deref() {
+            let (fields, parsed_files) = parse_multipart(&bytes, b);
+            for (k, v) in fields {
+                params.insert(k, v);
+            }
+            files = parsed_files;
+        }
+    } else if is_form {
         for (k, v) in parse_pairs(&body_text) {
             params.insert(k, v);
         }
@@ -312,7 +426,12 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
         .get("noCookie")
         .map(|s| !s.is_empty())
         .unwrap_or(false);
-    let query = Query { params, cookie, ip };
+    let query = Query {
+        params,
+        files,
+        cookie,
+        ip,
+    };
 
     // 只缓存白名单里的 GET 请求
     let cache_key = (method == Method::GET && app.cache.cacheable(&path))

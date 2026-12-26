@@ -22,11 +22,11 @@ import sys
 KNOWN_DIFFERENCES = {
     # 上游这个模块直接用 axios 请求，不走 createOption，所以拿不到加密方式
     "register_xeapikey": "上游直接用 axios 请求，没有 createOption",
-    # 以下 3 项以 NeteaseCloudMusicApi 的延续仓库 MFC-Creations/NeteaseCloudMusicApi（4.42.1）为准，
-    # CI 当前参照的 42419/api-enhanced 还停在更早的快照。
-    "search_hot_detail_v1": "移植自 MFC-Creations/NeteaseCloudMusicApi 4.42.1，参照 fork 里尚未收录该模块",
-    "search_hot_ids": "移植自 MFC-Creations/NeteaseCloudMusicApi 4.42.1，参照 fork 里尚未收录该模块",
-    "song_like": "上游 4.42.1 改用 createOption(query, 'eapi', 'android') 并增加可选参数，参照 fork 还是旧版 createOption(query)",
+}
+
+# 文件名和路由标识符不同的模块（上游唯一一个带连字符的文件名）。
+UPSTREAM_FILE_ALIASES = {
+    "rep_ugc_user_collect_vip": "rep_ugc_user_collect-vip",
 }
 
 
@@ -40,7 +40,17 @@ def norm(uri: str, pattern: str) -> str:
 
 def upstream_info(path: pathlib.Path):
     text = strip_comments(path.read_text(encoding="utf-8"), ("//", "*", "/*"))
-    uris = {norm(u, r"\$\{[^}]*\}") for u in re.findall(r"""[`'"]((?:/api/)[^`'"\s]*)[`'"]""", text)}
+    # 同时纳入本模块 require 的同目录辅助模块（例如 user_event_all -> user_event）。
+    texts = [text]
+    for req in re.findall(r"""require\(\s*['"]\./([^'"]+\.js)['"]\s*\)""", text):
+        helper = path.parent / req
+        if helper.exists():
+            texts.append(strip_comments(helper.read_text(encoding="utf-8"), ("//", "*", "/*")))
+    combined = "\n".join(texts)
+    uris = {
+        norm(u.strip(), r"\$\{[^}]*\}")
+        for u in re.findall(r"""[`'"]((?:/api/)[^`'"]*?)[`'"]""", combined)
+    }
     # 上游有时用字符串拼接生成路径（'/api/x/' + type）：以 / 结尾的路径后面带动态部分
     uris |= {u + "{}" for u in uris if u.endswith("/")}
     cryptos = set()
@@ -51,7 +61,11 @@ def upstream_info(path: pathlib.Path):
 
 def ours_info(path: pathlib.Path):
     text = strip_comments(path.read_text(encoding="utf-8"), ("//",))
-    uris = {norm(u, r"\{[^}]*\}") for u in re.findall(r'"(/api/[^"\s]*)"', text)}
+    uris = {
+        norm(u, r"\{[^}]*\}")
+        for u in (m.strip() for m in re.findall(r'"(/api/[^"]*)"', text))
+        if " " not in u
+    }
     cryptos = {m.group(1) for m in re.finditer(r'create_option(?:_with)?\(\s*&query\s*,\s*"([a-z]*)"', text)}
     return uris, cryptos
 
@@ -74,11 +88,12 @@ def main() -> int:
         if ident in KNOWN_DIFFERENCES:
             skipped.append(f"{ident}: {KNOWN_DIFFERENCES[ident]}")
             continue
-        up_file = upstream / "module" / f"{ident}.js"
+        up_name = UPSTREAM_FILE_ALIASES.get(ident, ident)
+        up_file = upstream / "module" / f"{up_name}.js"
         if not up_file.exists():
-            problems.append(f"{ident}: 上游没有这个模块（module/{ident}.js）")
+            problems.append(f"{ident}: 上游没有这个模块（module/{up_name}.js）")
             continue
-        want = special.get(f"{ident}.js") or "/" + ident.replace("_", "/")
+        want = special.get(f"{up_name}.js") or "/" + up_name.replace("_", "/")
         if route != want:
             problems.append(f"{ident}: 路由是 {route}，上游规则应当是 {want}")
         ours_file = repo / "src" / "module" / f"{ident}.rs"

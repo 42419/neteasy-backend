@@ -22,13 +22,12 @@ unusable. Replaces the embedded `nodejs-mobile` backend (no JS runtime, no modul
 | `server.js`            | `src/server.rs`           | HTTP routing, query/cookie handling, Set-Cookie       |
 | `generateConfig.js`    | `src/generate_config.rs`  | anonymous token + xeapi key bootstrap                 |
 
-Tracked upstream version: NeteaseCloudMusicApi 4.41.1 (`75bf2e5`).
+Tracked upstream version: NeteaseCloudMusicApi 4.42.1 (`9140952`).
 
 ## Convention: upstream is the source of truth
 
-> The original NeteaseCloudMusicApi repository was emptied after a copyright warning. The reference source is now the fork
-> [42419/api-enhanced](https://github.com/42419/api-enhanced) (identical `module/`, `server.js` and `util/config.json` when switched); CI reads it
-> through `UPSTREAM_REPO`. Credit and the MIT notice for the original authors stay in `LICENSE` and `NOTICE`.
+> The reference source is [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi) 4.42.1;
+> CI reads it through `UPSTREAM_REPO`. Credit and the MIT notice for the original authors stay in `LICENSE` and `NOTICE`.
 
 Routes, request paths, crypto modes and parameters follow the NeteaseCloudMusicApi source, never a screenshot or another document
 (those only decide *which* endpoints to add). `scripts/check_upstream_parity.py` enforces it: every ported module must exist
@@ -60,7 +59,7 @@ Endpoints the app calls (from `ApiClient` usage), with upstream crypto mode:
 | `/recommend/songs`, `/personalized`, `/toplist`, `/banner`, `/album` | weapi / eapi | ported, verified live on a China network |
 | `/likelist`, `/like` | eapi / weapi | ported, verified live on a China network |
 | `/comment/new`, `/comment/like` | eapi / weapi | ported, verified live on a China network |
-| `/comment/add` | xeapi + checkToken v3 | request shape ported (checkToken anti-cheat not implemented, not verified live) |
+| `/comment/add` | xeapi + checkToken v3 | ported (anti-cheat token implemented, not verified live) |
 
 Home page endpoints for the Flutter app (`homepage/block/page`, `homepage/dragon/ball`, `program/recommend`,
 `personalized/newsong`, `personalized/djprogram`, tag playlists, `style/*`, `dj/*`, `top/artists`, `toplist/artist`,
@@ -90,22 +89,18 @@ charts, recommendations / similar artists / styles / related content. Ported fro
 MFC-Creations/NeteaseCloudMusicApi 4.42.1; requests verified in tests, read routes spot-checked live as a guest (routes that
 require login return 301). See [docs/content-api.md](docs/content-api.md).
 
-Also ported (as upstream routes): `/register/anonimous`, `/register/xeapikey` (used by the bootstrap).
-
-Not ported: 200 remaining routes in upstream `module/` (see [docs/content-api.md](docs/content-api.md)).
+The remaining 200 routes (login, cloud, messages, musician, DJ, listen-together, uploads, NCBL `scrobble/v1`, checkToken anti-cheat, neapi, unblock, etc.) are also ported from MFC-Creations/NeteaseCloudMusicApi 4.42.1; see the list in [docs/content-api.md](docs/content-api.md). `/register/anonimous` and `/register/xeapikey` remain available for bootstrap.
 
 ## Deviations from upstream
 
 - **Startup**: the server binds the port first; xeapi public key / guest token are bootstrapped in the
   background. Device id, xeapi key and guest token are cached in `--data-dir` and reused on the next start,
   so a warm start is ready immediately (requests during a cold first-run bootstrap wait, bounded to 20 s).
-- `register_anonimous` keeps the stored device id instead of generating a new one on every call
-  (the xeapi `sk` is bound to the device id).
 - GET response cache (2 minutes, like upstream's apicache) is more conservative: only an allowlist of read-mostly routes
   is cached, the key includes all params and the login identity (`MUSIC_U`), and responses with `Set-Cookie` or a non-200
   business code are never cached. `--cache-ttl <secs>` / `--no-cache` to change or disable. No CORS middleware, no static
   pages (loopback-only server for the app).
-- Not ported: `linuxapi`, `neapi`, `checkToken` (anti-cheat v2/v3; comment endpoints are ported structurally but checkToken is not implemented, so live comment writes need it first), `unblock`, proxies, random CN IP.
+- Still not ported: `linuxapi` crypto and outbound HTTP proxies. `neapi`, `checkToken` (web/android anti-cheat), `unblock` and random Chinese IPs are implemented following upstream.
 - `/login/qr/check` on upstream failure surfaces as 404 (upstream's catch block throws a ReferenceError).
 
 ## Risk control and random Chinese IP
