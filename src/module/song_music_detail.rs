@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_music_detail.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_music_detail.js`。
 //! 歌曲音质详情。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

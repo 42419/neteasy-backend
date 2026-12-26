@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/search_lyric.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/search_lyric.js`。
 //! 搜索结果「歌词」标签页的数据（命中的歌词片段）。关键词用 `keyword`，也认 `keywords`。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

@@ -1,4 +1,4 @@
-//! 对应 api-enhanced 的 `server.js`：HTTP 路由、把 query/body/cookie 合并成 `Query`、
+//! 对应 NeteaseCloudMusicApi 的 `server.js`：HTTP 路由、把 query/body/cookie 合并成 `Query`、
 //! 分发给模块、转发 `Set-Cookie`，以及统一的错误响应格式。
 //!
 //! 与上游的差异（已记录）：没有静态页面、没有 CORS 中间件、GET 响应缓存是白名单制

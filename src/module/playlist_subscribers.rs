@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_subscribers.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_subscribers.js`。
 //! 歌单收藏者。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

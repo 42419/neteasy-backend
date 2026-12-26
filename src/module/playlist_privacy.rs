@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_privacy.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_privacy.js`。
 //! 公开隐私歌单（写操作）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/login_qr_create.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/login_qr_create.js`。
 use crate::util::index::{generate_chain_id, Query};
 use crate::util::request::{Answer, AnswerResult, Request};
 use base64::{engine::general_purpose::STANDARD, Engine};

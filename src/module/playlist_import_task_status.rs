@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_import_task_status.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_import_task_status.js`。
 //! 歌单导入任务状态。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

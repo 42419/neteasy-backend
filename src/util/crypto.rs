@@ -1,4 +1,4 @@
-//! 网易云请求/响应的加解密：weapi、eapi、xeapi（移植自 api-enhanced 的 `util/crypto.js`）。
+//! 网易云请求/响应的加解密：weapi、eapi、xeapi（移植自 NeteaseCloudMusicApi 的 `util/crypto.js`）。
 //!
 //! 所有随机量都可以注入（`*_with` 系列函数），这样输出能和 Node 实现逐字节对拍
 //! （见 `scripts/gen_vectors.js` 和 `tests/crypto_vectors.rs`）。

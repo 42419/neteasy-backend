@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/broadcast_channel_currentinfo.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/broadcast_channel_currentinfo.js`。
 //! 某个广播电台当前正在播放的节目。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

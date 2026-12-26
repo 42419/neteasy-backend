@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/event_search.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/event_search.js`。
 //! 搜索动态。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

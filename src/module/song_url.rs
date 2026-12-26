@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_url.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_url.js`。
 //! 歌曲链接（按请求的 id 顺序返回）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

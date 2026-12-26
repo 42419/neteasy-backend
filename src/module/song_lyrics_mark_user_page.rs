@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_lyrics_mark_user_page.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_lyrics_mark_user_page.js`。
 //! 我的歌词本。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

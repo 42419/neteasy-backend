@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/comment.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/comment.js`。
 //! 发送、删除、回复评论（按 t：1 发送/0 删除/2 回复，写操作）。
 use crate::util::index::{obj, Query};
 use crate::util::request::{AnswerResult, Request};

@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_import_name_task_create.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_import_name_task_create.js`。
 //! 歌单导入-元数据/文字/链接导入。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

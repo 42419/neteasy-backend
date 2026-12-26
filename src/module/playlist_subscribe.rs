@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_subscribe.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_subscribe.js`。
 //! 收藏/取消收藏歌单（写操作）。
 use crate::util::index::{obj, Query};
 use crate::util::request::{AnswerResult, Request};

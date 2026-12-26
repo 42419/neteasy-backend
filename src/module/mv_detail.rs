@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/mv_detail.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/mv_detail.js`。
 //! MV 详情。注意参数名是 `mvid`（不是 `id`）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

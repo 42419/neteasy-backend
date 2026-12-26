@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/voicelist_my_created.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/voicelist_my_created.js`。
 //! 我创建的声音列表。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

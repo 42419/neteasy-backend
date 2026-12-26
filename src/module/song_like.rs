@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_like.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_like.js`。
 //! 喜欢/取消喜欢歌曲（写操作）。
 use crate::util::index::{obj, Query};
 use crate::util::request::{AnswerResult, Request};

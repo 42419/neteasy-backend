@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/album_privilege.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/album_privilege.js`。
 //! 获取专辑歌曲的音质。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

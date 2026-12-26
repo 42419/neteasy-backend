@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/register_xeapikey.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/register_xeapikey.js`。
 use crate::util::crypto;
 use crate::util::config::API_DOMAIN;
 use crate::util::index::{now_ms, Query};

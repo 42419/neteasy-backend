@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/artist_fans.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/artist_fans.js`。
 //! 歌手粉丝。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

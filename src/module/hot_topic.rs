@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/hot_topic.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/hot_topic.js`。
 //! 热门话题。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

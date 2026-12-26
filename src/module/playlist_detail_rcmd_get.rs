@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_detail_rcmd_get.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_detail_rcmd_get.js`。
 //! 相关歌单推荐。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

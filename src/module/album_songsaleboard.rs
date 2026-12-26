@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/album_songsaleboard.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/album_songsaleboard.js`。
 //! 数字专辑&数字单曲-榜单。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

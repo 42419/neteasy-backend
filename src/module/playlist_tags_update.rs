@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_tags_update.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_tags_update.js`。
 //! 更新歌单标签（写操作）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

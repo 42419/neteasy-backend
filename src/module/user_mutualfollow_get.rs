@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/user_mutualfollow_get.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/user_mutualfollow_get.js`。
 //! 和某个用户的互相关注关系（「我的好友」）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/comment_event.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/comment_event.js`。
 //! 动态的评论。`threadId` 是动态的 `threadId`（形如 `A_EV_2_...`）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

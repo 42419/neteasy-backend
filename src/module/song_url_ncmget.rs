@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_url_ncmget.js`。占位接口：返回空数据。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_url_ncmget.js`。占位接口：返回空数据。
 use crate::util::index::Query;
 use crate::util::request::{Answer, AnswerResult, Request};
 use serde_json::json;

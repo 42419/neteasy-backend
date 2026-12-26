@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/music_first_listen_info.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/music_first_listen_info.js`。
 //! 你第一次听这首歌的信息（日期等）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

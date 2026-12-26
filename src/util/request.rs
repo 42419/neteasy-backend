@@ -1,4 +1,4 @@
-//! 对应 api-enhanced 的 `util/request.js`：按加密方式构造加密请求、发送，
+//! 对应 NeteaseCloudMusicApi 的 `util/request.js`：按加密方式构造加密请求、发送，
 //! 并把响应解密、规整成 [`Answer`]。
 //!
 //! 支持的加密方式：`weapi`、`eapi`、`api`、`xeapi`（neteasy 应用用到的）。

@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/listen_data_report.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/listen_data_report.js`。
 //! 听歌报告（周 / 月 / 年）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

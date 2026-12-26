@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/comment_report.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/comment_report.js`。
 //! 举报评论（写操作）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

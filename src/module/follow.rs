@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/follow.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/follow.js`。
 //! 关注 / 取消关注用户：`t=1` 关注，其他值取消关注；`id` 是对方的用户 id。
 //! 这是写操作，会改动账号的关注列表。
 use crate::util::index::{obj, Query};

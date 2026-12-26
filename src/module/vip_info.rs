@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/vip_info.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/vip_info.js`。
 //! 会员信息：是否会员、会员类型、到期时间等。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

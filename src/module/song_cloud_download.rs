@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_cloud_download.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_cloud_download.js`。
 //! 从云盘获取歌曲下载链接。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

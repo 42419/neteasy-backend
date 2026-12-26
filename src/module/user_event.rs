@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/user_event.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/user_event.js`。
 //! 某个用户发布的动态（`uid`）。翻页用 `lasttime`。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

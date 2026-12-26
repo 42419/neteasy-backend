@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/user_comment_history.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/user_comment_history.js`。
 //! 用户发过的评论（「我的评论」）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

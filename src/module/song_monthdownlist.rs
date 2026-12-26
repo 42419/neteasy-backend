@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_monthdownlist.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_monthdownlist.js`。
 //! 会员本月下载歌曲记录。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

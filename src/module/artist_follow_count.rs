@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/artist_follow_count.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/artist_follow_count.js`。
 //! 歌手粉丝数量。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

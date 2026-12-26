@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_simi_get.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_simi_get.js`。
 //! 插播相似歌曲。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

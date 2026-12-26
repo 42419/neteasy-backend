@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/comment_hug_list.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/comment_hug_list.js`。
 //! 抱抱评论列表。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

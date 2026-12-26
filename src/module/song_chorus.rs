@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/song_chorus.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/song_chorus.js`。
 //! 歌曲的副歌 / 高潮片段位置（进度条上的标记）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

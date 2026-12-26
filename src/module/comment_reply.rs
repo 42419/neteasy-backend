@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/comment_reply.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/comment_reply.js`。
 //! 回复评论（写操作；上游需要 checkToken）。
 use crate::util::index::{obj, Query};
 use crate::util::request::{AnswerResult, Request};

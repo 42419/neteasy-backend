@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/artist_new_song_playall.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/artist_new_song_playall.js`。
 //! 所有关注歌手最近的 50 首新歌。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

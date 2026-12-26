@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/artist_list.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/artist_list.js`。
 //! 歌手分类（type 1 男/2 女/3 乐队；area；initial a-z）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/vip_growthpoint_details.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/vip_growthpoint_details.js`。
 //! 会员成长值明细。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;
