@@ -2,14 +2,14 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Rust port of the [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)
-(api-enhanced) endpoints used by the [neteasy](https://github.com/42419/neteasy) Android app.
+Rust port of the [NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi)
+endpoints used by the [neteasy](https://github.com/42419/neteasy) Android app.
 Exposes the same HTTP interface so the app's `ApiClient` keeps working; the JNI entry point binds
 an OS-assigned free port (`port = 0`) and returns it — with a fixed port, anything already holding it
 (a leftover instance, another installed build, an unrelated app) makes the bind fail and the app
 unusable. Replaces the embedded `nodejs-mobile` backend (no JS runtime, no module-loading startup cost).
 
-## Layout (mirrors api-enhanced)
+## Layout (mirrors NeteaseCloudMusicApi)
 
 | upstream               | here                      | responsibility                                        |
 |------------------------|---------------------------|-------------------------------------------------------|
@@ -22,15 +22,15 @@ unusable. Replaces the embedded `nodejs-mobile` backend (no JS runtime, no modul
 | `server.js`            | `src/server.rs`           | HTTP routing, query/cookie handling, Set-Cookie       |
 | `generateConfig.js`    | `src/generate_config.rs`  | anonymous token + xeapi key bootstrap                 |
 
-Tracked upstream version: api-enhanced 4.41.1 (`75bf2e5`).
+Tracked upstream version: NeteaseCloudMusicApi 4.41.1 (`75bf2e5`).
 
 ## Convention: upstream is the source of truth
 
-> The original api-enhanced repository was emptied after a copyright warning. The reference source is now the fork
+> The original NeteaseCloudMusicApi repository was emptied after a copyright warning. The reference source is now the fork
 > [42419/api-enhanced](https://github.com/42419/api-enhanced) (identical `module/`, `server.js` and `util/config.json` when switched); CI reads it
 > through `UPSTREAM_REPO`. Credit and the MIT notice for the original authors stay in `LICENSE` and `NOTICE`.
 
-Routes, request paths, crypto modes and parameters follow the api-enhanced source, never a screenshot or another document
+Routes, request paths, crypto modes and parameters follow the NeteaseCloudMusicApi source, never a screenshot or another document
 (those only decide *which* endpoints to add). `scripts/check_upstream_parity.py` enforces it: every ported module must exist
 upstream, its route must follow upstream's `getModulesDefinitions` rule (including the `special` table), and every request path
 and crypto mode it uses must appear in the upstream module. CI runs it on every push (job `parity`) and weekly against the latest
@@ -60,7 +60,7 @@ Endpoints the app calls (from `ApiClient` usage), with upstream crypto mode:
 | `/recommend/songs`, `/personalized`, `/toplist`, `/banner`, `/album` | weapi / eapi | ported, verified live on a China network |
 | `/likelist`, `/like` | eapi / weapi | ported, verified live on a China network |
 | `/comment/new`, `/comment/like` | eapi / weapi | ported, verified live on a China network |
-| `/comment/add` | xeapi + checkToken v3 | will not be implemented (posting comments is out of scope) |
+| `/comment/add` | xeapi + checkToken v3 | request shape ported (checkToken anti-cheat not implemented, not verified live) |
 
 Home page endpoints for the Flutter app (`homepage/block/page`, `homepage/dragon/ball`, `program/recommend`,
 `personalized/newsong`, `personalized/djprogram`, tag playlists, `style/*`, `dj/*`, `top/artists`, `toplist/artist`,
@@ -85,9 +85,14 @@ Playback page endpoints (`song/red/count`, `song/chorus`, `song/creators`, `play
 ported from the reference source module by module; request verified in tests, read routes checked live as a guest and against the
 Node version. `playlist/tracks` and `artist/sub` are writes. See [docs/playback-api.md](docs/playback-api.md).
 
+Core content endpoints (common-first batch, 116 routes): songs, albums, artists, playlists, comments, MVs, videos, search,
+charts, recommendations / similar artists / styles / related content. Ported from the continuation repository
+MFC-Creations/NeteaseCloudMusicApi 4.42.1; requests verified in tests, read routes spot-checked live as a guest (routes that
+require login return 301). See [docs/content-api.md](docs/content-api.md).
+
 Also ported (as upstream routes): `/register/anonimous`, `/register/xeapikey` (used by the bootstrap).
 
-Not ported (unused by the app): everything else in upstream `module/`.
+Not ported: 200 remaining routes in upstream `module/` (see [docs/content-api.md](docs/content-api.md)).
 
 ## Deviations from upstream
 
@@ -100,13 +105,13 @@ Not ported (unused by the app): everything else in upstream `module/`.
   is cached, the key includes all params and the login identity (`MUSIC_U`), and responses with `Set-Cookie` or a non-200
   business code are never cached. `--cache-ttl <secs>` / `--no-cache` to change or disable. No CORS middleware, no static
   pages (loopback-only server for the app).
-- Not ported: `linuxapi`, `neapi`, `checkToken` (anti-cheat v2/v3, only needed for posting comments, which is out of scope), `unblock`, proxies, random CN IP.
+- Not ported: `linuxapi`, `neapi`, `checkToken` (anti-cheat v2/v3; comment endpoints are ported structurally but checkToken is not implemented, so live comment writes need it first), `unblock`, proxies, random CN IP.
 - `/login/qr/check` on upstream failure surfaces as 404 (upstream's catch block throws a ReferenceError).
 
 ## Risk control and random Chinese IP
 
 - `randomCNIP=true` (query) or `--random-cn-ip` (server default, like upstream's `ENABLE_RANDOM_CN_IP`) fills
-  `X-Real-IP` / `X-Forwarded-For` with a random IP from `data/china_ip_ranges.txt` (taken from api-enhanced). One IP is
+  `X-Real-IP` / `X-Forwarded-For` with a random IP from `data/china_ip_ranges.txt` (taken from NeteaseCloudMusicApi). One IP is
   generated per run and reused, like upstream's `global.cnIp`. `randomCNIP=false` turns it off for one request.
   A client address of `::1` also uses it. Not needed on a China network.
 - When NetEase answers `-460` (risk control) and no IP was chosen explicitly, the request is retried **once** with a
@@ -124,7 +129,7 @@ and waits for the thread. JNI: `RustBackend.start(dataDir, port)`, `RustBackend.
 - `upstream-check.yml` (weekly): regenerates vectors from the latest upstream `crypto.js` and re-runs the crypto tests.
 - `smoke.yml` (manual): runs the server against the real NetEase servers and reports each endpoint's result as annotations.
 
-Live A/B check (`compare.yml`) against upstream api-enhanced on the same runner: guest registration, `/song/url/v1`,
+Live A/B check (`compare.yml`) against upstream NeteaseCloudMusicApi on the same runner: guest registration, `/song/url/v1`,
 `/playlist/track/all`, `/login/status`, `/song/detail` all agree; latency 0-2 s per call.
 
 Run locally: `cargo run -- --port 19800 --data-dir ./data` (pass `--port 0` to let the OS pick a free
@@ -132,4 +137,4 @@ port; the actual one is printed on startup).
 
 ## License
 
-MIT. Crypto constants and request logic are derived from api-enhanced (MIT).
+MIT. Crypto constants and request logic are derived from NeteaseCloudMusicApi (MIT).

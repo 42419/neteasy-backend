@@ -1,4 +1,4 @@
-//! 对应 api-enhanced 的 `util/index.js`：cookie 工具、设备 ID 等通用小工具。
+//! 对应 NeteaseCloudMusicApi 的 `util/index.js`：cookie 工具、设备 ID 等通用小工具。
 
 use indexmap::IndexMap;
 use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
@@ -103,7 +103,7 @@ pub fn js_string(v: &Value) -> String {
 
 pub type Data = Map<String, Value>;
 
-/// 中国 IP 段列表（CIDR），来自 api-enhanced 的 `data/china_ip_ranges.txt`。
+/// 中国 IP 段列表（CIDR），来自 NeteaseCloudMusicApi 的 `data/china_ip_ranges.txt`。
 const CHINA_IP_RANGES: &str = include_str!("../../data/china_ip_ranges.txt");
 
 /// 一个 IP 段：起始地址 + 地址个数（2^(32-前缀长度)）
@@ -179,6 +179,60 @@ pub fn generate_chinese_ip_with(rng: &mut impl Rng) -> String {
         .start
         .wrapping_add(rng.gen_range(0..chosen.count) as u32);
     std::net::Ipv4Addr::from(ip).to_string()
+}
+
+/// 传给每个模块的 `query` 对象（上游：合并后的 req.query + req.body + 解析后的 cookie）。
+/// 请求参数都是字符串，和 Express 的 query 对象一致。
+#[derive(Clone, Debug, Default)]
+pub struct Query {
+    pub params: IndexMap<String, String>,
+    pub cookie: Cookie,
+    /// HTTP 客户端的对端地址（上游的 `req.ip`）
+    pub ip: String,
+}
+
+impl Query {
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.params.get(key).map(|s| s.as_str())
+    }
+
+    /// 字符串参数的 JS 真值判断：存在且非空。
+    pub fn truthy(&self, key: &str) -> Option<&str> {
+        self.get(key).filter(|s| !s.is_empty())
+    }
+
+    /// 把 `query.key` 当作 JSON 字符串值返回；对应 JS 里的 `undefined` 时返回 `None`。
+    pub fn val(&self, key: &str) -> Option<Value> {
+        self.get(key).map(|s| Value::String(s.to_string()))
+    }
+
+    /// 对应 `query.key || default`
+    pub fn or(&self, key: &str, default: Value) -> Value {
+        self.truthy(key)
+            .map(|s| Value::String(s.to_string()))
+            .unwrap_or(default)
+    }
+
+    /// 用于字符串模板的 `query.key`（缺失时和 JS 一样得到 "undefined"）。
+    pub fn js(&self, key: &str) -> String {
+        self.get(key)
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| "undefined".into())
+    }
+}
+
+/// 由 `json!({...})` 字面量构造请求的 `data` 对象（保留插入顺序）。
+///
+/// 值为 `null` 的字段会被丢弃：对应 JS 里 `undefined` 在 `JSON.stringify` 时被省略
+///（比如没传 `cursor` 参数时，请求里就不应该有这个字段）。
+pub fn obj(v: Value) -> Data {
+    match v {
+        Value::Object(mut m) => {
+            m.retain(|_, v| !v.is_null());
+            m
+        }
+        _ => Data::new(),
+    }
 }
 
 #[cfg(test)]
@@ -257,59 +311,5 @@ mod tests {
         assert!(to_boolean(&Value::String("true".into())));
         assert!(to_boolean(&Value::String("1".into())));
         assert!(!to_boolean(&Value::String("false".into())));
-    }
-}
-
-/// 传给每个模块的 `query` 对象（上游：合并后的 req.query + req.body + 解析后的 cookie）。
-/// 请求参数都是字符串，和 Express 的 query 对象一致。
-#[derive(Clone, Debug, Default)]
-pub struct Query {
-    pub params: IndexMap<String, String>,
-    pub cookie: Cookie,
-    /// HTTP 客户端的对端地址（上游的 `req.ip`）
-    pub ip: String,
-}
-
-impl Query {
-    pub fn get(&self, key: &str) -> Option<&str> {
-        self.params.get(key).map(|s| s.as_str())
-    }
-
-    /// 字符串参数的 JS 真值判断：存在且非空。
-    pub fn truthy(&self, key: &str) -> Option<&str> {
-        self.get(key).filter(|s| !s.is_empty())
-    }
-
-    /// 把 `query.key` 当作 JSON 字符串值返回；对应 JS 里的 `undefined` 时返回 `None`。
-    pub fn val(&self, key: &str) -> Option<Value> {
-        self.get(key).map(|s| Value::String(s.to_string()))
-    }
-
-    /// 对应 `query.key || default`
-    pub fn or(&self, key: &str, default: Value) -> Value {
-        self.truthy(key)
-            .map(|s| Value::String(s.to_string()))
-            .unwrap_or(default)
-    }
-
-    /// 用于字符串模板的 `query.key`（缺失时和 JS 一样得到 "undefined"）。
-    pub fn js(&self, key: &str) -> String {
-        self.get(key)
-            .map(|s| s.to_string())
-            .unwrap_or_else(|| "undefined".into())
-    }
-}
-
-/// 由 `json!({...})` 字面量构造请求的 `data` 对象（保留插入顺序）。
-///
-/// 值为 `null` 的字段会被丢弃：对应 JS 里 `undefined` 在 `JSON.stringify` 时被省略
-///（比如没传 `cursor` 参数时，请求里就不应该有这个字段）。
-pub fn obj(v: Value) -> Data {
-    match v {
-        Value::Object(mut m) => {
-            m.retain(|_, v| !v.is_null());
-            m
-        }
-        _ => Data::new(),
     }
 }
