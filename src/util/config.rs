@@ -1,4 +1,4 @@
-//! 对应 api-enhanced 的 `util/config.json`（`APP_CONF` 与 `resourceTypeMap`）。
+//! 对应 NeteaseCloudMusicApi 的 `util/config.json`（`APP_CONF` 与 `resourceTypeMap`）。
 
 pub const API_DOMAIN: &str = "https://interface.music.163.com";
 pub const EAPI_DOMAIN: &str = "https://interfacepc.music.163.com";

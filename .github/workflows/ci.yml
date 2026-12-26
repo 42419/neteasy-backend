@@ -6,7 +6,7 @@ on:
   pull_request:
 
 env:
-  # 参照源码：api-enhanced 的 fork（原仓库已被清空）。路由、请求路径、加密方式以它为准
+  # 参照源码：NeteaseCloudMusicApi 的 fork（原仓库已被清空）。路由、请求路径、加密方式以它为准
   UPSTREAM_REPO: 42419/api-enhanced
   CARGO_TERM_COLOR: always
 
@@ -24,10 +24,10 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets
 
-  # 约定：路由、请求路径、加密方式一律以 api-enhanced 源码为准，不能照截图或别的文档写。
+  # 约定：路由、请求路径、加密方式一律以 NeteaseCloudMusicApi 源码为准，不能照截图或别的文档写。
   # 这个任务对照最新的上游源码逐个模块检查，凭空写出上游没有的东西就会失败。
   parity:
-    name: 对照上游 api-enhanced
+    name: 对照上游 NeteaseCloudMusicApi
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

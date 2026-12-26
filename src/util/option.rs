@@ -1,4 +1,4 @@
-//! 对应 api-enhanced 的 `util/option.js`：单次请求的选项。
+//! 对应 NeteaseCloudMusicApi 的 `util/option.js`：单次请求的选项。
 
 use super::index::{Cookie, Query};
 use serde_json::Value;

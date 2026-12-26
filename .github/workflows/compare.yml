@@ -1,12 +1,12 @@
 name: Compare with upstream (live)
 
-# 手动触发的 A/B 对照：在同一台 runner 上同时启动 api-enhanced（Node）和本项目的服务，
+# 手动触发的 A/B 对照：在同一台 runner 上同时启动 NeteaseCloudMusicApi（Node）和本项目的服务，
 # 对两者调用相同的接口，用来区分「环境影响（地区/IP）」和「移植 bug」。
 on:
   workflow_dispatch:
 
 env:
-  # 参照源码：api-enhanced 的 fork（原仓库已被清空）。路由、请求路径、加密方式以它为准
+  # 参照源码：NeteaseCloudMusicApi 的 fork（原仓库已被清空）。路由、请求路径、加密方式以它为准
   UPSTREAM_REPO: 42419/api-enhanced
 
 jobs:

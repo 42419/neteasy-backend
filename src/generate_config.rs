@@ -1,4 +1,4 @@
-//! 对应 api-enhanced 的 `generateConfig.js`：初始化 xeapi 公钥和游客（匿名）token。
+//! 对应 NeteaseCloudMusicApi 的 `generateConfig.js`：初始化 xeapi 公钥和游客（匿名）token。
 //! 在服务开始监听之后于后台运行；引导完成前发来的请求会有限时地等待而不是直接失败，
 //! 上一次运行缓存下来的状态可以立即使用。
 

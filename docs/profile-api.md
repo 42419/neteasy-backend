@@ -3,7 +3,7 @@
 依据官方客户端「我的」页截图（头像区、快捷入口、音乐/播客/笔记三个标签）整理。
 和 [首页文档](home-api.md) 一样，先说明验证程度，免得把猜测当成结论：
 
-- **联网验证**：在 GitHub Actions（境外、游客身份）对真实网易云服务器调用，和上游 api-enhanced 的 Node 版在同一台机器上对比过，
+- **联网验证**：在 GitHub Actions（境外、游客身份）对真实网易云服务器调用，和上游 NeteaseCloudMusicApi 的 Node 版在同一台机器上对比过，
   返回完全一致。游客下需要登录的接口返回 `301 需要登录`，这同样证明路由和加密是对的，但**拿不到登录后的字段**。
 - **只核对请求**：单元测试里解密了后端发出的请求，路径、加密方式、参数与上游一致。
 - **登录后的字段**：用你在已登录状态下导出的真实 JSON 核对过（见第 1 节）；仍然标「待确认」的，是还没有对应数据的部分。
@@ -25,7 +25,7 @@
 | 快捷入口「网盘」 | `/user/cloud`（列表）、`/user/cloud/detail?id=1,2`（详情） | 需要登录 |
 | 快捷入口「云贝」 | `/yunbei/info`、`/yunbei/tasks`、`/yunbei/tasks/todo`、`/yunbei/task/list/v1`；是否已签到 `/yunbei`、今日收支 `/yunbei/today` | `info`/`tasks` 联网通；后两个需要登录 |
 | 标签「播客」 | `/user/dj`（我创建的节目）、`/dj/sublist`（收藏的播客）、`/record/recent/dj` | 联网通 |
-| 标签「笔记」 | **不做，用占位按钮：点击弹出 snackbar 提示“暂未支持”。** 最新的 api-enhanced 里有 `/mlog/mycollect`（收藏的 mlog 视频），但它不像「笔记」标签的数据，后端保留了这条路由，Flutter 不用接 | 已决定 |
+| 标签「笔记」 | **不做，用占位按钮：点击弹出 snackbar 提示“暂未支持”。** 最新的 NeteaseCloudMusicApi 里有 `/mlog/mycollect`（收藏的 mlog 视频），但它不像「笔记」标签的数据，后端保留了这条路由，Flutter 不用接 | 已决定 |
 | 音乐 · `创建²` `收藏²` 的数字 | `/user/subcount` 的 `createdPlaylistCount`（含「我喜欢的音乐」）、`subPlaylistCount`；另有 `djRadioCount`（收藏的播客）、`artistCount`、`mvCount`、`programCount` | **已核对**（2 和 2） |
 | 音乐 · 歌单列表 | 已有的 `/user/playlist?uid=`：`creator.userId` 等于自己的是「创建」，否则是「收藏」；`specialType == 5` 是「我喜欢的音乐」。收藏的歌单还有 `/user/playlist/collect?uid=` | 联网通 |
 | 音乐 · `近期` 子标签 | `/user/playlist?uid=` 的结果（创建 + 收藏，最多 30 条）：**「我喜欢的音乐」（`specialType == 5`）固定排第一，其余按 `updateTime` 从新到旧**，最后接一个「听歌排行」入口。按你的数据推演，顺序正好是 我喜欢 → 星露谷 → 1 → 8090…；只有 4 条数据，规则是推断 | 与截图一致（推断） |

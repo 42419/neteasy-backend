@@ -1,6 +1,6 @@
 # 搜索与听歌打点（给 neteasy_flutter 用）
 
-验证程度和前两份文档一样：**返回结构**是在 GitHub Actions（境外、游客身份）对真实服务器调用得到的，并且和上游 api-enhanced 的 Node 版在同一台机器上对比过，结果一致；
+验证程度和前两份文档一样：**返回结构**是在 GitHub Actions（境外、游客身份）对真实服务器调用得到的，并且和上游 NeteaseCloudMusicApi 的 Node 版在同一台机器上对比过，结果一致；
 **请求参数**由单元测试解密核对。没有登录态的部分会明确标出来。
 
 ## 1. 听歌打点 `/scrobble`
@@ -81,9 +81,9 @@ GET /search/multimatch?keywords=<关键词>
 `result.orders` 是命中的卡片类型列表，比如搜「周杰伦」返回 `["artist"]`，对应 `result.artist`；
 搜普通歌名时 `orders` 为空，说明没有综合卡片，直接显示结果列表即可。
 
-### 搜索页的三个接口（来自 api-enhanced 的 `search_*` 模块）
+### 搜索页的三个接口（来自 NeteaseCloudMusicApi 的 `search_*` 模块）
 
-这三个接口的路径、加密方式、参数和默认值都**逐行取自 api-enhanced 源码**（`module/search_suggest_mobile.js`、`search_song_list_page.js`、`search_lyric.js`），
+这三个接口的路径、加密方式、参数和默认值都**逐行取自 NeteaseCloudMusicApi 源码**（`module/search_suggest_mobile.js`、`search_song_list_page.js`、`search_lyric.js`），
 并由 CI 里的「对照上游」任务检查；你给的参考文档只决定了要加哪些接口。关键词都用 `keyword`，也认 `keywords`；没传时发空字符串。
 
 | 接口 | 参数 | 用在哪 |
@@ -102,7 +102,7 @@ GET /search/multimatch?keywords=<关键词>
 `resources[i]`：`resourceType`（`song`）、`resourceId`、`resourceName`、`baseInfo.simpleSongData`（歌曲：`id`、`name`、`ar[]`、`al`、`alia`、`fee`、`pop` 等）。
 翻页：`hasMore` 为 true 时把 `offset` 加上 `limit`。
 
-**`/search/lyric`**：`data` 里有 `resources[]`、`totalCount`、`more`、`moreText`、`searchResultExtDTO`、`searchQcReminder`、`sceneTransmissionInfo`。
+**`/search/lyric`**：`data` 里有 `resources[]`、`totalCount`、`more`、`moreText`、`searchResultExtDTO`、`searchResultExtDTO`、`searchQcReminder`、`sceneTransmissionInfo`。
 `resources[i].song` 是歌曲（字段同上）。**命中的歌词片段放在 `resources[i]` 的哪个字段里，我没有看清**（返回太长被截断了），
 你做到「歌词」标签页时，把一条 `resources[i]` 发给我对一下。
 
