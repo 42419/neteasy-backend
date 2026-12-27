@@ -223,7 +223,7 @@ impl Request {
         };
         let http = reqwest::Client::builder()
             // 上游 axios 默认不设总超时/连接超时（只有 options.timeout > 0 才限时）；
-            // 跳转次数与 follow-redirects 默认值 maxRedirects=5 保持一致。
+            // 跳转次数与 axios/follow-redirects 默认值 maxRedirects=21 保持一致。
             .redirect(reqwest::redirect::Policy::limited(21))
             // 并发请求（比如首页同时拉 4 个接口）复用连接、减少握手；小包请求不等 Nagle 合并
             .tcp_nodelay(true)
@@ -886,16 +886,19 @@ impl Request {
         } else {
             None
         };
+        let map_send_error = |e: reqwest::Error| {
+            let msg = if e.is_redirect() {
+                "Maximum number of redirects exceeded".to_string()
+            } else {
+                e.to_string()
+            };
+            Answer::error(502, msg)
+        };
         let res = if let Some(client) = proxy_client {
-            let built = rb.build().map_err(|e| Answer::error(502, e.to_string()))?;
-            client
-                .execute(built)
-                .await
-                .map_err(|e| Answer::error(502, e.to_string()))?
+            let built = rb.build().map_err(map_send_error)?;
+            client.execute(built).await.map_err(map_send_error)?
         } else {
-            rb.send()
-                .await
-                .map_err(|e| Answer::error(502, e.to_string()))?
+            rb.send().await.map_err(map_send_error)?
         };
         let res_status_u = res.status().as_u16();
         // axios 默认只接受 2xx，其余状态会被 reject 到 catch，统一返回 502。
