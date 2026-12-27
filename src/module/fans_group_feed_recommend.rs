@@ -6,9 +6,9 @@ use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let group_id = query
-        .truthy("fansGroupId")
-        .or_else(|| query.truthy("groupId"))
-        .unwrap_or("");
+        .truthy_value("fansGroupId")
+        .or_else(|| query.truthy_value("groupId"))
+        .unwrap_or_else(|| json!(""));
     let size = query.or("size", json!(10));
     let data = obj(json!({
         "artistSelf": query.or("artistSelf", json!("0")),

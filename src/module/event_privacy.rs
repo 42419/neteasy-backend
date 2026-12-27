@@ -1,12 +1,24 @@
 //! 移植自 NeteaseCloudMusicApi 的 `module/event_privacy.js`。
-use crate::util::index::{js_number_from_str, obj, Query};
+use crate::util::index::{js_number_from_str, js_string, obj, Query};
 use crate::util::option::create_option;
 use crate::util::request::{Answer, AnswerResult, Request};
 use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let event_id = query.get("evId").unwrap_or("").trim().to_string();
-    let raw_privacy = query.get("privacy").unwrap_or("").trim().to_string();
+    let event_id = query
+        .value("evId")
+        .filter(|v| !v.is_null())
+        .map(|v| js_string(&v))
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let raw_privacy = query
+        .value("privacy")
+        .filter(|v| !v.is_null())
+        .map(|v| js_string(&v))
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     let privacy_num = js_number_from_str(&raw_privacy);
     let privacy_ok = !raw_privacy.is_empty()
         && privacy_num.is_finite()

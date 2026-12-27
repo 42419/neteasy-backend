@@ -1,6 +1,6 @@
 //! `/register/neapikey`：拉取并解码 neapi 密钥配置（对应 `module/register_neapikey.js`）。
 use crate::util::config::API_DOMAIN;
-use crate::util::index::Query;
+use crate::util::index::{js_number_to_string, js_number_value, Query};
 use crate::util::request::AnswerResult;
 use crate::util::neapi;
 use crate::util::request::{Answer, Request};
@@ -17,31 +17,20 @@ fn not_found() -> Answer {
     )
 }
 
-fn js_number_version(s: Option<&str>) -> String {
-    let Some(s) = s else { return "0".into() };
-    let t = s.trim();
-    if t.is_empty() {
-        return "0".into();
-    }
-    let parsed = if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
-        i64::from_str_radix(hex, 16).ok().map(|v| v as f64)
+fn js_number_version(query: &Query) -> String {
+    let n = query
+        .value("version")
+        .map(|v| js_number_value(&v))
+        .unwrap_or(f64::NAN);
+    if n == 0.0 || n.is_nan() {
+        "0".into()
     } else {
-        t.parse::<f64>().ok()
-    };
-    match parsed {
-        Some(v) if v.is_finite() && v != 0.0 => {
-            if v.fract() == 0.0 && v.abs() < 9e15 {
-                format!("{}", v as i64)
-            } else {
-                format!("{v}")
-            }
-        }
-        _ => "0".into(),
+        js_number_to_string(n)
     }
 }
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let version = js_number_version(query.get("version"));
+    let version = js_number_version(&query);
     let behavior = if query.get("behavior") == Some("update") {
         "update"
     } else {
@@ -134,4 +123,25 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     }
     body.insert("keyOffsets".into(), Value::Object(key_offsets));
     Ok(Answer::new(200, Value::Object(body), vec![]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn number_version_uses_native_json_conversion() {
+        let mut q = Query::default();
+        q.raw_body.insert("version".into(), json!(true));
+        assert_eq!(js_number_version(&q), "1");
+        q.raw_body.insert("version".into(), json!(null));
+        assert_eq!(js_number_version(&q), "0");
+        q.raw_body.insert("version".into(), json!([16]));
+        assert_eq!(js_number_version(&q), "16");
+        q.raw_body.insert("version".into(), json!("0x10"));
+        assert_eq!(js_number_version(&q), "16");
+        q.raw_body.shift_remove("version");
+        assert_eq!(js_number_version(&q), "0");
+    }
 }

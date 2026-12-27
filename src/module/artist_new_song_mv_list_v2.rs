@@ -7,9 +7,9 @@ use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let first_request = query
-        .get("firstRequest")
-        .map(|s| serde_json::Value::String(s.to_string()))
-        .unwrap_or(json!(true));
+        .value("firstRequest")
+        .filter(|v| !v.is_null())
+        .unwrap_or_else(|| json!(true));
     let data = obj(json!({
         "startTimestamp": query.or("startTimestamp", query.or("before", json!(crate::util::index::now_ms() as i64))),
         "sourceType": query.or("sourceType", json!(1)),

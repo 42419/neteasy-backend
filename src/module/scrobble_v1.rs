@@ -5,33 +5,11 @@ use crate::util::ncbl;
 use crate::util::request::{Answer, Request};
 use serde_json::{json, Value};
 
-fn js_number(s: Option<&str>) -> f64 {
-    let Some(s) = s else { return f64::NAN };
-    let t = s.trim();
-    if t.is_empty() {
-        return 0.0;
-    }
-    match t {
-        "Infinity" | "+Infinity" => return f64::INFINITY,
-        "-Infinity" => return f64::NEG_INFINITY,
-        _ => {}
-    }
-    if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
-        return i64::from_str_radix(hex, 16)
-            .map(|v| v as f64)
-            .unwrap_or(f64::NAN);
-    }
-    if let Some(bin) = t.strip_prefix("0b").or_else(|| t.strip_prefix("0B")) {
-        return i64::from_str_radix(bin, 2)
-            .map(|v| v as f64)
-            .unwrap_or(f64::NAN);
-    }
-    if let Some(oct) = t.strip_prefix("0o").or_else(|| t.strip_prefix("0O")) {
-        return i64::from_str_radix(oct, 8)
-            .map(|v| v as f64)
-            .unwrap_or(f64::NAN);
-    }
-    t.parse::<f64>().unwrap_or(f64::NAN)
+fn query_number(query: &Query, key: &str) -> f64 {
+    query
+        .value(key)
+        .map(|v| crate::util::index::js_number_value(&v))
+        .unwrap_or(f64::NAN)
 }
 
 fn parse_cookie_str(raw: &str) -> Cookie {
@@ -51,7 +29,7 @@ fn parse_cookie_str(raw: &str) -> Cookie {
 }
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let song_id = js_number(query.get("id"));
+    let song_id = query_number(&query, "id");
     if song_id == 0.0 || song_id.is_nan() {
         return Ok(Answer::new(
             400,
@@ -59,7 +37,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
             vec![],
         ));
     }
-    let play_time = js_number(query.get("time"));
+    let play_time = query_number(&query, "time");
     if play_time.is_nan() || play_time <= 0.0 {
         return Ok(Answer::new(
             400,
@@ -67,17 +45,17 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
             vec![],
         ));
     }
-    let total_raw = js_number(query.get("total"));
+    let total_raw = query_number(&query, "total");
     let total_time = if total_raw == 0.0 || total_raw.is_nan() {
         play_time
     } else {
         total_raw
     };
     let source_id_raw = query
-        .truthy("sourceid")
-        .or_else(|| query.truthy("sourceId"))
-        .unwrap_or("")
-        .to_string();
+        .truthy_value("sourceid")
+        .or_else(|| query.truthy_value("sourceId"))
+        .map(|v| js_string(&v))
+        .unwrap_or_default();
     let source_id = if source_id_raw.is_empty() {
         ncbl::format_js_number(song_id)
     } else {
@@ -104,19 +82,21 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         ));
     }
 
-    let bitrate_raw = js_number(query.get("bitrate"));
+    let bitrate_raw = query_number(&query, "bitrate");
     let bitrate = if bitrate_raw == 0.0 || bitrate_raw.is_nan() {
         320.0
     } else {
         bitrate_raw
     };
+    let vip = matches!(query.value("vip"), Some(Value::Bool(true)))
+        || matches!(query.value("vip"), Some(Value::String(ref s)) if s == "true");
     let song = ncbl::SongInfo {
         id: song_id,
-        name: query.truthy("name").unwrap_or("").to_string(),
-        artist: query.truthy("artist").unwrap_or("").to_string(),
+        name: query.truthy_value("name").unwrap_or_else(|| json!("")),
+        artist: query.truthy_value("artist").unwrap_or_else(|| json!("")),
         bitrate,
         level: query.truthy_value("level").unwrap_or_else(|| json!("exhigh")),
-        vip: query.get("vip") == Some("true"),
+        vip,
         time: total_time,
     };
     let source = ncbl::SourceInfo {
@@ -208,4 +188,23 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         }),
         vec![],
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn query_number_uses_native_json_values() {
+        let mut q = Query::default();
+        q.raw_body.insert("id".into(), json!(true));
+        q.raw_body.insert("time".into(), json!(100));
+        q.raw_body.insert("total".into(), json!([200]));
+        q.raw_body.insert("vip".into(), json!(null));
+        assert_eq!(query_number(&q, "id"), 1.0);
+        assert_eq!(query_number(&q, "time"), 100.0);
+        assert_eq!(query_number(&q, "total"), 200.0);
+        assert_eq!(query_number(&q, "vip"), 0.0);
+        assert!(query_number(&q, "missing").is_nan());
+    }
 }

@@ -262,8 +262,8 @@ pub fn extract_context(cookie: &crate::util::index::Cookie) -> Context {
 
 pub struct SongInfo {
     pub id: f64,
-    pub name: String,
-    pub artist: String,
+    pub name: Value,
+    pub artist: Value,
     pub bitrate: f64,
     pub level: Value,
     pub vip: bool,
