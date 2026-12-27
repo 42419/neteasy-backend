@@ -11,8 +11,8 @@
   - `/song/url` 按请求里的 `id` 顺序排序 `data`；
   - `/song/url/v1/302` 拿到真实 URL 时返回 302（`Location` 头），拿不到时回退到 `/song/enhance/player/url/v1`；
   - `/top/list` 传 `idx` 时按上游返回 500 提示。
-- **静态检查**：`cargo fmt`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（96 个单元测试 + 8 个加密对拍测试）、`scripts/check_upstream_parity.py` 全部通过。
-- **新增 200 个接口的对照**：`tests/new_module_cases.json` 保存了从上游 Node 版录制下来的 178 个新增模块的请求快照（路径、加密方式、请求参数），由单元测试自动逐项比对；反作弊 token、NCBL 加密、HTML 解析另有固定向量/结构测试。其余模块涉及文件上传、外部直连音频源或动态时间戳，已按上游源码逐行核对。
+- **静态检查**：`cargo fmt`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（112 个单元测试 + 8 个加密对拍测试）、`scripts/check_upstream_parity.py` 全部通过。
+- **新增 200 个接口的对照**：`tests/new_module_cases.json` 保存了从上游 Node 版录制下来的 178 个新增模块的请求快照（路径、加密方式、请求参数），由单元测试自动逐项比对；反作弊 token、NCBL 加密、HTML 解析另有固定向量/结构测试。未进入快照的上传类、外部直连音频源、动态时间戳等模块主要按上游源码核对并补了点名行为测试，尚未与上游做全量参数级双端对拍。
 - **游客联网抽检**：在能访问网易云服务器的环境中，对约 50 个只读路由以游客身份调用，以下接口返回业务 `code: 200`（抽查通过）：
   `/album/newest`、`/album/new`、`/album/list`、`/album/list/style`、`/artist/album`、`/artist/list`、`/artist/songs`、`/artist/detail/dynamic`、`/artist/fans`、`/artist/follow/count`、`/artist/mv`、`/artists`、`/comment/hot`、`/comment/playlist`、`/comment/dj`、`/comment/mv`、`/comment/video`、`/comment/default/text`、`/comment/hotwall/square/info`、`/mv/all`、`/mv/first`、`/mv/exclusive/rcmd`、`/mv/detail/info`、`/personalized/mv`、`/personalized/privatecontent`、`/personalized/privatecontent/list`、`/playlist/category/list`、`/playlist/detail/dynamic`、`/playlist/detail/rcmd/get`、`/playlist/highquality/tags`、`/song/url`、`/song/download/url`、`/song/music/detail`、`/song/simi/get`、`/song/copyright/rcmd`、`/song/url/ncmget`、`/search/suggest/pc`、`/search/hot/ids`、`/style/album`、`/top/album`、`/toplist/detail`、`/toplist/detail/v2`、`/related/allvideo`。
   `/song/url/v1/302` 的第一次下载地址请求在游客下无 URL，回退到 `/song/enhance/player/url/v1` 时触发 `-460` 风控，未能完成真实 302 的联网验证（302/回退逻辑有单元测试覆盖）。
@@ -29,7 +29,14 @@
 - 新路由暂未加入 `server.rs` 的 GET 响应缓存白名单（`CACHEABLE_ROUTES`），是否需要缓存后续按调用频率再定。
 - `/playlist/import/name/task/create` 的默认歌单名完整模拟 `zh*` / `en-US` locale，其他 locale 回退为 en-US 格式。
 - 超限 413 已改为 Express `finalhandler` 风格 HTML 错误页，但不包含 Node 运行时堆栈详情。
-- multipart 上传名为 `cookie` 的文件 part 已按上游优先级优先作为 cookie；文件对象仅模拟可枚举元数据，不包含 express-fileupload 的临时文件路径等运行时字段。
+- multipart 上传名为 `cookie` 的文件 part 已按上游优先级优先作为 cookie；文件对象提供 express-fileupload 对应的可枚举键 `name`、`data`、`size`、`encoding`、`truncated`、`mimetype`、`md5`，不包含运行时临时文件路径 `tempFilePath` 与函数 `mv`。
+
+- `/weblog`、`/api` 与新增原生 JSON 透传模块（如 `song_chorus`、`voicelist_*`、`search_*`、`vip_timemachine`、`cloud_import`）在显式 `null`、数字/布尔参数下按上游保留原值；其余未逐项覆盖的模块若发现参数类型差异，仍以各上游 `module/*.js` 为准修正。
+- `/decrypt` 与 `/eapi/decrypt` 对非字符串 `data`/`hexString` 按上游分别返回 400 或 404；`/decrypt` 非法 JSON 的底层错误文案仍可能与 Node V8 不完全一致。
+- `/song/detail`、`/user/cloud/detail` 缺失或非字符串 `ids`/`id`，以及 `/playlist/track/add|delete`、`/playlist/tracks` 的非法 `ids`/`tracks` 会按上游抛错分支返回 404；`/playlist/track/add|delete` 的 falsy `ids` 会回退为空串。
+- 畸形 `application/json` 请求体返回 Express 默认风格的 400 HTML 页（不含 Node 运行时堆栈详情）。
+- 反作弊 `android`/`web` token 的铸造任务在独立 tokio 任务中执行，不随首个请求断开而取消。
+- 未固定 Rust 编译器小版本；已修复 `manual_is_multiple_of` 以兼容 Rust 1.97.1+ 的 clippy。
 
 ## 本批接口清单（116 个）
 
