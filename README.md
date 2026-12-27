@@ -1,136 +1,172 @@
 # neteasy-backend
 
-English | [简体中文](README.zh-CN.md)
+<p align="center">
+  <a href="https://github.com/42419/neteasy-backend/releases">
+    <img src="https://img.shields.io/github/v/release/42419/neteasy-backend?style=flat-square" alt="GitHub Release" />
+  </a>
+  <a href="https://github.com/42419/neteasy-backend/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/42419/neteasy-backend/ci.yml?branch=main&style=flat-square" alt="CI" />
+  </a>
+  <a href="https://github.com/42419/neteasy-backend/blob/main/LICENSE">
+    <img src="https://img.shields.io/github/license/42419/neteasy-backend?style=flat-square" alt="License" />
+  </a>
+  <a href="https://www.rust-lang.org/">
+    <img src="https://img.shields.io/badge/Rust-stable-orange?style=flat-square&logo=rust" alt="Rust" />
+  </a>
+</p>
 
-Rust port of the [NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi)
-endpoints used by the [neteasy_flutter](https://github.com/42419/neteasy_flutter) app.
-Exposes the same HTTP interface so the app's `ApiClient` keeps working; the JNI entry point binds
-an OS-assigned free port (`port = 0`) and returns it — with a fixed port, anything already holding it
-(a leftover instance, another installed build, an unrelated app) makes the bind fail and the app
-unusable. Replaces the embedded `nodejs-mobile` backend (no JS runtime, no module-loading startup cost).
+## 项目简介
 
-## Layout (mirrors NeteaseCloudMusicApi)
+网易云音乐第三方 API 的 Rust 实现，从 [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi) 4.42.1 移植了全部 **461 个** HTTP 接口。路由、请求路径、参数、加密方式（weapi / eapi / xeapi）与返回结构均以上游源码为准，可直接作为独立 HTTP 服务运行，也可编译为 Android 动态库嵌入应用。
 
-| upstream               | here                      | responsibility                                        |
-|------------------------|---------------------------|-------------------------------------------------------|
-| `util/crypto.js`       | `src/util/crypto.rs`      | weapi / eapi / xeapi request + response crypto        |
-| `util/request.js`      | `src/util/request.rs`     | request pipeline: cookies, headers, crypto dispatch   |
-| `util/option.js`       | `src/util/option.rs`      | per-request options                                   |
-| `util/config.json`     | `src/util/config.rs`      | domains / app constants                               |
-| `util/xeapiKey.js`     | `src/util/xeapi_key.rs`   | xeapi public key + session state                      |
-| `module/*.js`          | `src/module/*.rs`         | one file per endpoint; `song_url_v1` -> `/song/url/v1`|
-| `server.js`            | `src/server.rs`           | HTTP routing, query/cookie handling, Set-Cookie       |
-| `generateConfig.js`    | `src/generate_config.rs`  | device id / xeapi key / neapi config bootstrap        |
+项目以 MIT License 开源，详见 [LICENSE](./LICENSE)。
 
-Tracked upstream version: NeteaseCloudMusicApi 4.42.1 (`9140952`).
+> [!IMPORTANT]
+>
+> - 本项目是自由项目，不带任何担保，在 MIT License 许可下可自由使用、修改和分发。
+> - 本项目与网易云音乐官方没有关联，接口定义与加密逻辑来自社区维护的上游项目。
+> - 请遵守网易云音乐服务条款，控制请求频率，不要用于批量或高频访问；因使用本项目产生的账号或数据风险由使用者自行承担。
+> - 原作者的署名与 MIT 声明保留在 [LICENSE](./LICENSE) 和 [NOTICE](./NOTICE) 中。
 
-## Convention: upstream is the source of truth
+## 主要特性
 
-> The reference source is [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi) 4.42.1;
-> CI reads it through `UPSTREAM_REPO`. Credit and the MIT notice for the original authors stay in `LICENSE` and `NOTICE`.
+- **完整接口移植**：覆盖登录、用户、歌曲、专辑、歌手、歌单、评论、MV、视频、搜索、榜单、推荐、云盘、消息、播客 / DJ、一起听、上传、解灰等 461 个 HTTP 接口。
+- **加密与请求管线**：实现 weapi、eapi、xeapi 请求与响应加解密、签名、checkToken 反作弊、neapi 与解灰逻辑。
+- **上游一致性检查**：每个移植模块必须在上游存在，路由、请求路径和加密方式由 `scripts/check_upstream_parity.py` 自动核对，CI 每次推送都会运行。
+- **独立服务与 Android 嵌入**：同一套代码既可编译为可执行文件，也可编译为 `cdylib` 供 Android 通过 JNI 启动。
+- **可控的缓存与风控**：只缓存白名单内的只读 GET 路由，支持关闭缓存；可选随机国内 IP 请求头，响应（包括 `-460`）原样透传，不做自动重试。
 
-Routes, request paths, crypto modes and parameters follow the NeteaseCloudMusicApi source, never a screenshot or another document
-(those only decide *which* endpoints to add). `scripts/check_upstream_parity.py` enforces it: every ported module must exist
-upstream, its route must follow upstream's `getModulesDefinitions` rule (including the `special` table), and every request path
-and crypto mode it uses must appear in the upstream module. CI runs it on every push (job `parity`) and weekly against the latest
-upstream. Intentional differences go in `KNOWN_DIFFERENCES` in that script, with a reason.
+## 快速开始
 
-## Verification
+### 环境要求
 
-`scripts/gen_vectors.js` runs upstream `util/crypto.js` with injected randomness and writes
-`tests/vectors.json`; `tests/crypto_vectors.rs` asserts the Rust output is byte-identical
-(weapi, eapi, xeapi incl. session-key path, response decrypt, sign, public-key blob).
+- Rust stable 与 Cargo
+- 仅在重新生成加密对拍向量时需要 Node.js
+
+### 编译并启动
 
 ```bash
+cargo build --release --bin neteasy-backend
+
+# Linux / macOS
+./target/release/neteasy-backend --port 19800 --data-dir ./data
+
+# Windows
+.\target\release\neteasy-backend.exe --port 19800 --data-dir .\data
+```
+
+默认监听 `127.0.0.1:19800`。启动后即可通过同一套 HTTP 接口访问：
+
+```bash
+curl -G "http://127.0.0.1:19800/search" --data-urlencode "keywords=晴天"
+```
+
+需要登录的接口，把登录接口返回的 cookie 通过 query / body 的 `cookie` 参数或 `Cookie` 请求头传入即可。
+
+### 命令行参数
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `--host <host>` | `127.0.0.1` | 监听地址，默认只监听本机回环地址 |
+| `--port <port>` | `19800` | 监听端口；传 `0` 由系统分配空闲端口并在启动日志中打印 |
+| `--data-dir <dir>` | `./data` | 设备 ID、xeapi 公钥、neapi 配置缓存目录 |
+| `--cache-ttl <secs>` | `120` | GET 响应缓存时长（秒），`0` 表示关闭 |
+| `--no-cache` | 关闭 | 禁用 GET 响应缓存 |
+| `--random-cn-ip` | 关闭 | 用随机国内 IP 填充 `X-Real-IP` / `X-Forwarded-For` |
+| `--list-routes` | - | 打印所有已注册路由后退出 |
+| `-h`, `--help` | - | 查看帮助 |
+
+## 配合 neteasy_flutter 使用
+
+本项目已被 [neteasy_flutter](https://github.com/42419/neteasy_flutter) 用作嵌入式后端，替换其早期内嵌的 `nodejs-mobile`。Android 侧不再需要打包 Node.js 运行时或复制 JS 资源，构建产物是 `libneteasy_backend.so`（`arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI），通过固定的 JNI 类 `top.yunov.neteasy.RustBackend` 启动：
+
+```kotlin
+val port = RustBackend.start(File(filesDir, "neteasy-backend").absolutePath, 0)
+val baseUrl = "http://127.0.0.1:$port"
+```
+
+`port` 传 `0` 表示由系统分配空闲端口，`start` 返回实际监听的端口；`stop()` 停止服务，`port()` 查询当前端口，`isRunning()` 查询运行状态。App 的业务代码继续使用原有 HTTP 接口，只需把返回的端口交给请求层。完整的 ABI 文件放置、Kotlin 桥接和 R8 注意事项见 [docs/android-integration.md](docs/android-integration.md)。
+
+Release 页面直接附带三个 `.so` 文件和 `SHA256SUMS`，也可以本地交叉编译：
+
+```bash
+cargo install cargo-ndk
+cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o jniLibs build --release --lib
+```
+
+## 移植范围与文档
+
+对照的上游版本：NeteaseCloudMusicApi 4.42.1（`9140952`）。模块按上游文件名一一对应，例如上游 `module/song_url_v1.js` 对应 `src/module/song_url_v1.rs` 和路由 `/song/url/v1`。
+
+| 文档 | 内容 |
+| --- | --- |
+| [docs/content-api.md](docs/content-api.md) | 全部 461 个接口清单、验证记录与已知限制 |
+| [docs/home-api.md](docs/home-api.md) | 首页接口 |
+| [docs/profile-api.md](docs/profile-api.md) | 个人信息、会员、云盘、收藏等个人页接口 |
+| [docs/search-scrobble-api.md](docs/search-scrobble-api.md) | 搜索与听歌记录接口 |
+| [docs/follow-api.md](docs/follow-api.md) | 关注与动态接口 |
+| [docs/playback-api.md](docs/playback-api.md) | 播放页相关接口 |
+| [docs/android-integration.md](docs/android-integration.md) | Android / JNI 集成说明 |
+
+### 目录结构
+
+| 上游 | 本项目 | 职责 |
+| --- | --- | --- |
+| `util/crypto.js` | `src/util/crypto.rs` | weapi / eapi / xeapi 请求与响应加解密 |
+| `util/request.js` | `src/util/request.rs` | 请求管线：cookie、请求头、按加密方式分发 |
+| `util/option.js` | `src/util/option.rs` | 单次请求的选项 |
+| `util/config.json` | `src/util/config.rs` | 域名与应用常量 |
+| `util/xeapiKey.js` | `src/util/xeapi_key.rs` | xeapi 公钥与会话状态 |
+| `module/*.js` | `src/module/*.rs` | 一个接口一个文件 |
+| `server.js` | `src/server.rs` | HTTP 路由、query / cookie 处理、Set-Cookie |
+| `generateConfig.js` | `src/generate_config.rs` | 设备 ID、xeapi 公钥与 neapi 配置初始化 |
+
+## 约定与校验
+
+> 参照源码为 [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi) 4.42.1（`9140952dd469dbd3a8d1979fc3ea03bb3582eb9c`）。
+
+路由、请求路径、加密方式和参数一律以上游源码为准，不按截图或第三方文档编写。`scripts/check_upstream_parity.py` 会把这条约定变成自动检查：每个已移植模块在上游必须存在，路由必须符合上游 `getModulesDefinitions` 的规则（包括 `special` 表），用到的每个请求路径和加密方式都必须出现在上游模块源码中。有意与上游不同的地方登记在脚本的 `KNOWN_DIFFERENCES` 中并写明原因。
+
+本地检查：
+
+```bash
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test --all-targets
+cargo build --bin neteasy-backend
+python3 scripts/check_upstream_parity.py <NeteaseCloudMusicApi 目录> target/debug/neteasy-backend
+```
+
+加密对拍：`scripts/gen_vectors.js` 在注入固定随机数的前提下运行上游 `util/crypto.js`，生成 `tests/vectors.json`；`tests/crypto_vectors.rs` 断言 Rust 输出与之逐字节一致（weapi、eapi、xeapi 含会话密钥路径、响应解密、签名、公钥解密）。上游更新加密逻辑后可重新生成：
+
+```bash
+node scripts/gen_vectors.js <NeteaseCloudMusicApi>/util/crypto.js
 cargo test
 ```
 
-## Porting status
+CI 工作流：
 
-Endpoints the app calls (from `ApiClient` usage), with upstream crypto mode:
+- `ci.yml`：fmt、clippy、测试；`parity` 上游一致性检查；`android` 交叉编译三个 ABI 的 `cdylib` 并检查导出符号与体积。
+- `upstream-check.yml`（每周）：用最新上游 `crypto.js` 重新生成向量并运行加密测试。
+- `compare.yml`：在同一 runner 上与上游 NeteaseCloudMusicApi 做联网 A/B 对照。
+- `smoke.yml`（手动）：对真实网易云服务器运行接口抽检并以 annotation 输出结果。
+- `release.yml`：推送 `v*` 标签或手动触发后构建三个 Android `.so` 并上传到 GitHub Release。
 
-| route | crypto | status |
-|-------|--------|--------|
-| `/login/qr/key`, `/login/qr/create`, `/login/qr/check`, `/login/status` | eapi / local / eapi / weapi | ported, verified live on a China network |
-| `/song/url/v1` | xeapi | ported, verified live on a China network |
-| `/song/detail`, `/lyric`, `/lyric/new` | weapi / eapi | ported, verified live on a China network |
-| `/search`, `/search/suggest`, `/search/hot` | eapi / weapi / eapi | ported, verified live on a China network |
-| `/playlist/detail`, `/playlist/track/all`, `/user/playlist`, `/user/detail` | eapi / weapi | ported, verified live on a China network |
-| `/recommend/songs`, `/personalized`, `/toplist`, `/banner`, `/album` | weapi / eapi | ported, verified live on a China network |
-| `/likelist`, `/like` | eapi / weapi | ported, verified live on a China network |
-| `/comment/new`, `/comment/like` | eapi / weapi | ported, verified live on a China network |
-| `/comment/add` | xeapi + checkToken v3 | ported (anti-cheat token implemented, not verified live) |
+## 与上游的差异与注意事项
 
-Home page endpoints for the Flutter app (`homepage/block/page`, `homepage/dragon/ball`, `program/recommend`,
-`personalized/newsong`, `personalized/djprogram`, tag playlists, `style/*`, `dj/*`, `top/artists`, `toplist/artist`,
-`voicelist/*`): ported; request path, crypto and params are verified by decrypting the outgoing requests in tests, and the
-response shapes were checked live as a guest. See [docs/home-api.md](docs/home-api.md).
+- **启动流程**：先绑定端口，再在后台初始化设备 ID、xeapi 公钥和 neapi 配置（对应上游 `generateConfig.js`，不自动注册匿名 token）。初始化结果缓存在 `--data-dir` 中，下次启动直接复用；冷启动期间的请求会等待初始化，最长 20 秒。
+- **GET 响应缓存**：比上游的 apicache 更保守，只缓存白名单内读多写少的路由；缓存键包含全部参数和登录身份（`MUSIC_U`），带 `Set-Cookie` 或业务码不是 200 的响应不缓存。没有 CORS 中间件和静态页面，服务默认只面向本机回环地址。
+- **未移植功能**：PAC 代理（`query.proxy` 包含 `pac`）尚未移植；标准 HTTP(S) 代理、`linuxapi` 加密、`neapi`、web / android `checkToken`、`unblock` 解灰与随机国内 IP 已按上游实现。
+- **错误行为**：`/login/qr/check` 在上游失败时表现为 404（上游 catch 块抛 ReferenceError）；413 和畸形 JSON 请求体返回 Express 默认风格错误页，但不包含 Node 运行时堆栈，文案与上游不完全一致。
+- **旧版歌单操作**：`/playlist/track/add`、`/playlist/track/delete` 在上游和本项目都会返回 `401 无权限操作歌单`，应改用 `/playlist/tracks?op=add|del&pid=...&tracks=...`。
 
-Profile page endpoints (user info, VIP, recent play, cloud, yunbei, listen data, collections; 62 read-only routes):
-ported, request verified in tests, checked live as a guest and compared with upstream on the same runner. State-changing
-routes (sign-in, claiming, follow, edit profile, playlist create/import, etc.) were also ported from upstream
-source in the subsequent 200-route batch. See [docs/profile-api.md](docs/profile-api.md).
+## 风控与随机国内 IP
 
-Playback and search endpoints: `scrobble` (listening report, sent as startplay + play like upstream) and the search set
-(`cloudsearch`, `search/default`, `search/hot/detail`, `search/multimatch`, `search/suggest/mobile`, `search/song/list/page`, `search/lyric`): ported; request verified in tests, response
-structure and parity with upstream checked live as a guest. See [docs/search-scrobble-api.md](docs/search-scrobble-api.md).
+- `randomCNIP=true`（query 参数）或 `--random-cn-ip`（服务端默认，对应上游环境变量 `ENABLE_RANDOM_CN_IP`）会把 `X-Real-IP` / `X-Forwarded-For` 填成 `data/china_ip_ranges.txt`（取自 NeteaseCloudMusicApi）中的随机 IP。与上游的 `global.cnIp` 一样，每次运行只生成一个并持续复用；`randomCNIP=false` 可对单次请求关闭，客户端地址为 `::1` 时同样使用该逻辑。国内网络通常不需要开启。
+- 与上游一致，包括 `-460` 在内的响应都原样透传，不会自动重试，也不会额外添加 `neteasyHint` 字段。
 
-Follow page endpoints (`event` feed, `user/event`, `user/follow/mixed`, `comment/event`, `event/search`, hot topics) plus the page's
-own actions `follow` and `resource/like`: ported; request verified in tests, feed item structure checked live with a public user.
-Forwarding, deleting, privacy and sharing of events (`event_forward`, `event_del`, `event_privacy`, `share_resource`)
-were also ported in the subsequent 200-route batch. See [docs/follow-api.md](docs/follow-api.md).
+## 许可证与致谢
 
-Playback page endpoints (`song/red/count`, `song/chorus`, `song/creators`, `playlist/tracks`, `song/wiki/summary`, `music/first/listen/info`,
-`simi/song`, `simi/playlist`, `comment/music`, `artist/detail`, `artist/sub`, `mv/detail`, `mv/url`, `song/download/url/v1`, `comment/info/list`):
-ported from the reference source module by module; request verified in tests, read routes checked live as a guest and against the
-Node version. `playlist/tracks` and `artist/sub` are writes. See [docs/playback-api.md](docs/playback-api.md).
+本项目以 [MIT License](./LICENSE) 发布。加密常量、请求管线和接口定义派生自 [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi)（MIT），其延续自 `api-enhanced` 与原作者 Binaryify 的项目；`data/china_ip_ranges.txt` 同样取自该上游。
 
-Core content endpoints (common-first batch, 116 routes): songs, albums, artists, playlists, comments, MVs, videos, search,
-charts, recommendations / similar artists / styles / related content. Ported from the continuation repository
-MFC-Creations/NeteaseCloudMusicApi 4.42.1; requests verified in tests, read routes spot-checked live as a guest (routes that
-require login return 301). See [docs/content-api.md](docs/content-api.md).
-
-The remaining 200 routes (login, cloud, messages, musician, DJ, listen-together, uploads, NCBL `scrobble/v1`, checkToken anti-cheat, neapi, unblock, etc.) are also ported from MFC-Creations/NeteaseCloudMusicApi 4.42.1; see the list in [docs/content-api.md](docs/content-api.md). `/register/anonimous` and `/register/xeapikey` remain available for bootstrap.
-
-## Deviations from upstream
-
-- **Startup**: the server binds the port first; device id, xeapi public key and neapi config are bootstrapped in
-  the background (like upstream `generateConfig.js`, without registering an anonymous token). Device id and xeapi
-  key are cached in `--data-dir` and reused on the next start, so a warm start is ready immediately (requests during
-  a cold first-run bootstrap wait, bounded to 20 s).
-- GET response cache (2 minutes, like upstream's apicache) is more conservative: only an allowlist of read-mostly routes
-  is cached, the key includes all params and the login identity (`MUSIC_U`), and responses with `Set-Cookie` or a non-200
-  business code are never cached. `--cache-ttl <secs>` / `--no-cache` to change or disable. No CORS middleware, no static
-  pages (loopback-only server for the app).
-- Still not ported: PAC proxies (`query.proxy` values containing `pac`). Standard HTTP(S) proxies via `query.proxy`, `linuxapi` crypto, `neapi`, `checkToken` (web/android anti-cheat), `unblock` and random Chinese IPs are implemented following upstream.
-- `/login/qr/check` on upstream failure surfaces as 404 (upstream's catch block throws a ReferenceError).
-
-## Risk control and random Chinese IP
-
-- `randomCNIP=true` (query) or `--random-cn-ip` (server default, like upstream's `ENABLE_RANDOM_CN_IP`) fills
-  `X-Real-IP` / `X-Forwarded-For` with a random IP from `data/china_ip_ranges.txt` (taken from NeteaseCloudMusicApi). One IP is
-  generated per run and reused, like upstream's `global.cnIp`. `randomCNIP=false` turns it off for one request.
-  A client address of `::1` also uses it. Not needed on a China network.
-- Like upstream, responses (including `-460`) are passed through as-is: there is no automatic retry and no extra
-  `neteasyHint` field. `randomCNIP` only has the header-filling effect described above.
-
-## Lifecycle (Android / embedding)
-
-`spawn_server(opts)` runs the server on its own thread and returns after the port is bound; `ServerHandle::stop()` stops it
-and waits for the thread. JNI: `RustBackend.start(dataDir, port)`, `RustBackend.stop()`, `RustBackend.isRunning()`.
-
-## CI
-
-- `ci.yml`: fmt, clippy (`-D warnings`), tests; plus an `android` job that cross-compiles the `cdylib` for `arm64-v8a` and reports its size.
-- `upstream-check.yml` (weekly): regenerates vectors from the latest upstream `crypto.js` and re-runs the crypto tests.
-- `smoke.yml` (manual): runs the server against the real NetEase servers and reports each endpoint's result as annotations.
-
-Live A/B check (`compare.yml`) against upstream NeteaseCloudMusicApi on the same runner: guest registration, `/song/url/v1`,
-`/playlist/track/all`, `/login/status`, `/song/detail` all agree; latency 0-2 s per call.
-
-Run locally: `cargo run -- --port 19800 --data-dir ./data` (pass `--port 0` to let the OS pick a free
-port; the actual one is printed on startup).
-
-## License
-
-MIT. Crypto constants and request logic are derived from NeteaseCloudMusicApi (MIT).
+感谢上游项目及所有参与逆向、维护和贡献接口的开发者。本项目与网易云音乐官方没有关联。
