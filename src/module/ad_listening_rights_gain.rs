@@ -1,5 +1,5 @@
 //! 移植自 NeteaseCloudMusicApi 的 `module/ad_listening_rights_gain.js`。
-use crate::util::index::{js_parse_int, obj, Data, Query};
+use crate::util::index::{js_number_to_json, js_parse_int, obj, Data, Query};
 use crate::util::option::create_option_with;
 use crate::util::request::{Answer, AnswerResult, Request};
 use serde_json::{Map, Value, json};
@@ -18,12 +18,13 @@ fn truthy(v: &Value) -> bool {
     }
 }
 
-fn parse_int_value(v: &Value) -> Option<i64> {
+fn parse_int_value(v: &Value) -> Option<Value> {
     match v {
         Value::Number(n) => n
-            .as_i64()
-            .or_else(|| n.as_f64().filter(|f| f.is_finite()).map(|f| f.trunc() as i64)),
-        Value::String(s) => js_parse_int(s),
+            .as_f64()
+            .filter(|f| f.is_finite())
+            .map(|f| js_number_to_json(f.trunc())),
+        Value::String(s) => js_parse_int(s).map(js_number_to_json),
         _ => None,
     }
 }
@@ -33,7 +34,7 @@ fn parse_int_value(v: &Value) -> Option<i64> {
 fn parse_query_int(query: &Query, name: &str) -> Option<Value> {
     query.truthy(name).map(|s| {
         js_parse_int(s)
-            .map(|n| json!(n))
+            .map(js_number_to_json)
             .unwrap_or(Value::Null)
     })
 }
@@ -45,7 +46,6 @@ fn parse_query_or_hint(query: &Query, hint: &Map<String, Value>, name: &str) -> 
     }
     hint.get(name).map(|v| {
         parse_int_value(v)
-            .map(|n| json!(n))
             .unwrap_or(Value::Null)
     })
 }
@@ -178,7 +178,6 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let creative = match &creative_type {
         None => json!(36),
         Some(v) => parse_int_value(v)
-            .map(|n| json!(n))
             .unwrap_or(Value::Null),
     };
     let extra_method = parse_query_or_hint(&query, &hint, "extraRightsGainMethod");

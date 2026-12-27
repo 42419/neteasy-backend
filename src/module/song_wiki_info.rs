@@ -7,7 +7,7 @@ use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let mut playing = serde_json::Map::new();
-    if let Some(id) = query.val("id") {
+    if let Some(id) = query.value("id") {
         playing.insert("current".into(), id);
     }
     playing.insert("scene".into(), json!("songWiki"));

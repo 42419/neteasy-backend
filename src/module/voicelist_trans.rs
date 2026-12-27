@@ -9,10 +9,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         "limit": query.or("limit", json!("200")),
         "offset": query.or("offset", json!("0")),
     }));
-    let radio = query
-        .truthy("radioId")
-        .map(|s| Value::String(s.into()))
-        .unwrap_or(Value::Null);
+    let radio = query.truthy_value("radioId").unwrap_or(Value::Null);
     // 上游 radioId 为 `|| null`：缺省/空串时显式发送 null，而不是省略字段
     data.insert("radioId".into(), radio);
     data.insert("programId".into(), query.or("programId", json!("0")));

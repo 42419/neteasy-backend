@@ -11,7 +11,9 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         "type": "fromPlayOne",
         "playlistId": query.val("pid"),
         // 上游：query.sid || query.id
-        "startMusicId": query.truthy("sid").or(query.get("id")),
+        "startMusicId": query
+            .truthy_value("sid")
+            .or_else(|| query.val("id")),
         "count": query.or("count", json!(1)),
     }));
     request.request("/api/playmode/intelligence/list", data, create_option(&query, "")).await

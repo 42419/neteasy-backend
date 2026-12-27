@@ -7,7 +7,7 @@ use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     // 上游：query.t == 1 ? 'sub' : 'unsub'（宽松相等，"1" 也算）
-    let action = if query.get("t") == Some("1") { "sub" } else { "unsub" };
+    let action = if query.js_loose_eq_int("t", 1.0) { "sub" } else { "unsub" };
     let data = obj(json!({
         "artistId": query.val("id"),
         // 上游：'[' + query.id + ']'，是拼出来的字符串，不是数组；id 没传时是 "[undefined]"

@@ -6,7 +6,9 @@ use crate::util::request::{AnswerResult, Request};
 use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let data = obj(json!({ "taskIds": json!([query.val("id")]).to_string() }));
+    // 上游 JSON.stringify([query.id])：undefined 在数组里变成 null，显式 null 同样是 null。
+    let id = query.value("id").unwrap_or(serde_json::Value::Null);
+    let data = obj(json!({ "taskIds": json!([id]).to_string() }));
     request
         .request("/api/playlist/import/task/status/v2", data, create_option(&query, ""))
         .await

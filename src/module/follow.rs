@@ -8,7 +8,7 @@ use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     // 上游：query.t == 1 ? 'follow' : 'delfollow'（宽松相等，"1" 也算）
-    let action = if query.get("t") == Some("1") { "follow" } else { "delfollow" };
+    let action = if query.js_loose_eq_int("t", 1.0) { "follow" } else { "delfollow" };
     request
         .request(
             &format!("/api/user/{action}/{}", query.js("id")),

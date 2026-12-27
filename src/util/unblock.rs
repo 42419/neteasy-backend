@@ -682,7 +682,7 @@ async fn qq_unm(info: &UnmInfo) -> Option<String> {
     if let Some(c) = &cookie {
         let ct = regex_capture_first(c, r"musickey_createtime=(\d+)").unwrap_or_default();
         if !ct.is_empty() {
-            let create_time = js_parse_int(&ct).unwrap_or(0) + 259200;
+            let create_time = js_parse_int(&ct).unwrap_or(0.0) as i64 + 259200;
             let now = (now_ms() / 1000) as i64;
             if create_time - now < 600 {
                 tokio::spawn(refresh_qq_cookie());

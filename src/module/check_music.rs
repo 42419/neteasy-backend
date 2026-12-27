@@ -1,16 +1,14 @@
 //! 移植自 NeteaseCloudMusicApi 的 `module/check_music.js`。
-use crate::util::index::{js_parse_int, obj, Query};
+use crate::util::index::{js_number_to_string, js_parse_int, js_parse_int_or, obj, Query};
 use crate::util::option::create_option;
 use crate::util::request::{Answer, AnswerResult, Request};
 use serde_json::{json, Value};
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let id = js_parse_int(query.get("id").unwrap_or(""))
-        .map(|n| n.to_string())
+        .map(js_number_to_string)
         .unwrap_or_else(|| "NaN".to_string());
-    let br = js_parse_int(query.truthy("br").unwrap_or("999000"))
-        .map(Value::from)
-        .unwrap_or(Value::Null);
+    let br = js_parse_int_or(query.truthy_value("br").as_ref(), 999000.0);
     let _ = obj;
     let mut data = serde_json::Map::new();
     data.insert("ids".into(), Value::String(format!("[{id}]")));

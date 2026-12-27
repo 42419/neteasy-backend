@@ -2640,6 +2640,61 @@ mod new_module_cases {
         data
     }
 
+    #[tokio::test]
+    async fn explicit_json_null_is_preserved_in_sent_request_payload() {
+        crate::util::crypto::TEST_SECRET.with(|c| c.set(Some(SECRET)));
+        let reg = registry();
+        for (ident, field, out_key) in [
+            ("activate_init_profile", "nickname", "nickname"),
+            ("cloudsearch", "keywords", "s"),
+        ] {
+            let (_, _, handler) = reg.iter().find(|(name, _, _)| *name == ident).unwrap();
+            let (port, seen) = crate::test_support::fake_netease(vec![RESPONSE]);
+            let dir = std::env::temp_dir().join(format!(
+                "neteasy-null-{}-{}",
+                rand::random::<u32>(),
+                ident
+            ));
+            let request = Request::new(dir);
+            request.mark_ready();
+
+            let mut query = Query::default();
+            query
+                .params
+                .insert("domain".into(), format!("http://127.0.0.1:{port}"));
+            query.raw_body.insert(field.into(), Value::Null);
+            let _ = handler(query, &request).await;
+            let captured = seen.lock().unwrap().clone();
+            assert_eq!(captured.len(), 1, "{ident}");
+            let data = crate::util::crypto::test_decrypt::eapi_params(
+                captured[0].field("params").unwrap(),
+            )
+            .1;
+            assert!(
+                data.as_object().unwrap().contains_key(out_key),
+                "{ident} 丢了显式 null 字段"
+            );
+            assert_eq!(data[out_key], Value::Null, "{ident} 字段应为 null");
+
+            // 缺失参数仍然按 undefined 省略
+            let (port, seen) = crate::test_support::fake_netease(vec![RESPONSE]);
+            let mut query = Query::default();
+            query
+                .params
+                .insert("domain".into(), format!("http://127.0.0.1:{port}"));
+            let _ = handler(query, &request).await;
+            let captured = seen.lock().unwrap().clone();
+            let data = crate::util::crypto::test_decrypt::eapi_params(
+                captured[0].field("params").unwrap(),
+            )
+            .1;
+            assert!(
+                !data.as_object().unwrap().contains_key(out_key),
+                "{ident} 不应出现缺失字段"
+            );
+        }
+    }
+
     /// 用上游 NeteaseCloudMusicApi 录制下来的请求夹具，验证新增模块的路径、加密方式和请求参数。
     #[tokio::test]
     async fn new_modules_match_upstream_request_snapshots() {
@@ -2717,5 +2772,190 @@ mod new_module_cases {
                 );
             }
         }
+    }
+
+    async fn run_query(
+        ident: &str,
+        query: Query,
+        responses: Vec<&'static str>,
+    ) -> (
+        Vec<crate::test_support::Captured>,
+        crate::util::request::AnswerResult,
+    ) {
+        crate::util::crypto::TEST_SECRET.with(|c| c.set(Some(SECRET)));
+        let (port, seen) = crate::test_support::fake_netease(responses);
+        let dir =
+            std::env::temp_dir().join(format!("neteasy-raw-{}-{}", rand::random::<u32>(), ident));
+        let request = Request::new(dir);
+        request.mark_ready();
+        let mut query = query;
+        query
+            .params
+            .insert("domain".into(), format!("http://127.0.0.1:{port}"));
+        let reg = registry();
+        let (_, _, handler) = reg.iter().find(|(name, _, _)| *name == ident).unwrap();
+        let result = handler(query, &request).await;
+        let captured = seen.lock().unwrap().clone();
+        (captured, result)
+    }
+
+    fn decode_any(cap: &crate::test_support::Captured) -> Value {
+        let field = cap.field("params").expect("缺少 params");
+        let data = if cap.path.starts_with("/weapi/") {
+            crate::util::crypto::test_decrypt::weapi_params(field, &SECRET)
+        } else {
+            crate::util::crypto::test_decrypt::eapi_params(field).1
+        };
+        strip_request_fields(data)
+    }
+
+    #[tokio::test]
+    async fn weblog_non_object_data_is_still_sent_as_raw_value() {
+        let mut query = Query::default();
+        query.params.insert("data".into(), "hello".into());
+        let (captured, result) = run_query("weblog", query, vec![r#"{"code":200}"#]).await;
+        assert!(result.is_ok());
+        assert_eq!(captured.len(), 1);
+        assert_eq!(captured[0].path, "/weapi/feedback/weblog");
+        assert_eq!(decode_any(&captured[0]), Value::String("hello".into()));
+
+        let (captured, _) = run_query("weblog", Query::default(), vec![r#"{"code":200}"#]).await;
+        assert_eq!(captured.len(), 1);
+        assert_eq!(decode_any(&captured[0]), serde_json::json!({}));
+    }
+
+    #[tokio::test]
+    async fn api_json_body_data_keeps_native_types_and_explicit_null() {
+        let mut query = Query::default();
+        query.params.insert("uri".into(), "/api/foo".into());
+        query
+            .raw_body
+            .insert("data".into(), serde_json::json!({"n": 1, "z": null}));
+        let (captured, result) = run_query("api", query, vec![r#"{"code":200}"#]).await;
+        assert!(result.is_ok());
+        assert_eq!(captured.len(), 1);
+        assert_eq!(captured[0].path, "/eapi/foo");
+        assert_eq!(
+            decode_any(&captured[0]),
+            serde_json::json!({"n": 1, "z": null})
+        );
+    }
+
+    #[tokio::test]
+    async fn native_json_types_are_passed_through_in_affected_modules() {
+        // song_chorus：数字 id -> [2]
+        let mut query = Query::default();
+        query.raw_body.insert("id".into(), serde_json::json!(2));
+        let (captured, _) = run_query("song_chorus", query, vec![RESPONSE]).await;
+        assert_eq!(decode_any(&captured[0]), serde_json::json!({"ids": "[2]"}));
+
+        // voicelist_list_search：truthy 保留原类型，falsy 变 null
+        let mut query = Query::default();
+        query.raw_body.insert("name".into(), serde_json::json!(5));
+        query
+            .raw_body
+            .insert("type".into(), serde_json::json!(false));
+        let (captured, _) = run_query("voicelist_list_search", query, vec![RESPONSE]).await;
+        let data = decode_any(&captured[0]);
+        assert_eq!(data["name"], serde_json::json!(5));
+        assert_eq!(data["type"], Value::Null);
+
+        // vip_timemachine：startTime/endTime/limit 原类型
+        let mut query = Query::default();
+        query
+            .raw_body
+            .insert("startTime".into(), serde_json::json!(100));
+        query
+            .raw_body
+            .insert("endTime".into(), serde_json::json!(true));
+        query.raw_body.insert("limit".into(), serde_json::json!(0));
+        let (captured, _) = run_query("vip_timemachine", query, vec![RESPONSE]).await;
+        let data = decode_any(&captured[0]);
+        assert_eq!(data["startTime"], serde_json::json!(100));
+        assert_eq!(data["endTime"], serde_json::json!(true));
+        assert_eq!(data["limit"], serde_json::json!(60));
+    }
+
+    #[tokio::test]
+    async fn br_parse_int_matches_js_for_invalid_and_truthy_values() {
+        let mut query = Query::default();
+        query.params.insert("id".into(), "1".into());
+        query.params.insert("br".into(), "abc".into());
+        let (captured, _) = run_query("song_url", query, vec![RESPONSE]).await;
+        let data = decode_any(&captured[0]);
+        assert_eq!(data["br"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn json_true_follow_does_not_flip_write_direction() {
+        let mut query = Query::default();
+        query.params.insert("id".into(), "123".into());
+        query.raw_body.insert("t".into(), serde_json::json!(true));
+        let (captured, _) = run_query("follow", query, vec![RESPONSE]).await;
+        assert_eq!(captured.len(), 1);
+        assert_eq!(captured[0].path, "/weapi/user/follow/123");
+    }
+
+    #[tokio::test]
+    async fn missing_or_non_string_ids_return_404_without_sending() {
+        let (captured, result) = run_query("song_detail", Query::default(), vec![RESPONSE]).await;
+        assert!(result.is_err());
+        assert!(captured.is_empty());
+
+        let mut query = Query::default();
+        query.raw_body.insert("ids".into(), serde_json::json!(1));
+        let (captured, result) = run_query("song_detail", query, vec![RESPONSE]).await;
+        assert!(result.is_err());
+        assert!(captured.is_empty());
+
+        let (captured, result) =
+            run_query("user_cloud_detail", Query::default(), vec![RESPONSE]).await;
+        assert!(result.is_err());
+        assert!(captured.is_empty());
+
+        let mut query = Query::default();
+        query.raw_body.insert("ids".into(), serde_json::json!(1));
+        let (captured, result) = run_query("playlist_track_add", query, vec![RESPONSE]).await;
+        assert!(result.is_err());
+        assert!(captured.is_empty());
+
+        let (captured, result) =
+            run_query("playlist_tracks", Query::default(), vec![RESPONSE]).await;
+        assert!(result.is_err());
+        assert!(captured.is_empty());
+    }
+
+    #[tokio::test]
+    async fn playlist_track_add_falsy_ids_fall_back_to_empty_string() {
+        let mut query = Query::default();
+        query.raw_body.insert("ids".into(), Value::Null);
+        let (captured, result) = run_query("playlist_track_add", query, vec![RESPONSE]).await;
+        assert!(result.is_ok());
+        assert_eq!(captured.len(), 1);
+        assert_eq!(
+            decode_any(&captured[0])["tracks"],
+            serde_json::json!(r#"[{"type":3,"id":""}]"#)
+        );
+    }
+
+    #[tokio::test]
+    async fn cloud_import_falsy_artist_and_album_become_unknown() {
+        let mut query = Query::default();
+        query.raw_body.insert("artist".into(), Value::Null);
+        query.raw_body.insert("album".into(), serde_json::json!(0));
+        query.raw_body.insert("song".into(), serde_json::json!(5));
+        let (captured, result) = run_query("cloud_import", query, vec![RESPONSE, RESPONSE]).await;
+        assert!(result.is_ok());
+        assert_eq!(captured.len(), 2);
+        let first = decode_any(&captured[0]);
+        let songs: Value = serde_json::from_str(first["songs"].as_str().unwrap()).unwrap();
+        assert!(songs[0].get("artist").is_none());
+        assert!(songs[0].get("album").is_none());
+        assert_eq!(songs[0]["songId"], serde_json::json!(-2));
+        let second = decode_any(&captured[1]);
+        let songs: Value = serde_json::from_str(second["songs"].as_str().unwrap()).unwrap();
+        assert_eq!(songs[0]["artist"], serde_json::json!("未知"));
+        assert_eq!(songs[0]["album"], serde_json::json!("未知"));
+        assert_eq!(songs[0]["song"], serde_json::json!(5));
     }
 }

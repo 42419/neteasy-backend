@@ -1,7 +1,7 @@
 //! 移植自 NeteaseCloudMusicApi 的 `module/ad_get.js`。
 use crate::util::index::{
-    encode_uri_component, js_json_parse_value, js_number_value, js_string, js_value_truthy, obj,
-    Query,
+    encode_uri_component, js_json_number, js_json_parse_value, js_number_value, js_string,
+    js_value_truthy, obj, Query,
 };
 use crate::util::option::create_option_with;
 use crate::util::request::{Answer, AnswerResult, Request};
@@ -21,11 +21,8 @@ fn build_adextjson(query: &Query, source: f64) -> String {
         return s.to_string();
     }
     let src = if source.is_finite() { source } else { 167.0 };
-    if src.fract() == 0.0 {
-        format!("{{\"source\":{}}}", src as i64)
-    } else {
-        format!("{{\"source\":{src}}}")
-    }
+    // 对应 JSON.stringify({ source }): 数字遵循 JS Number#toString 格式（含指数区间与大整数）。
+    format!("{{\"source\":{}}}", js_json_number(src))
 }
 
 fn js_array_index(key: &str) -> Option<u64> {
@@ -183,6 +180,12 @@ mod tests {
 
         let q = Query::default();
         assert_eq!(build_adextjson(&q, 0.0), "{\"source\":0}");
+        assert_eq!(
+            build_adextjson(&q, 1e19),
+            "{\"source\":10000000000000000000}"
+        );
+        assert_eq!(build_adextjson(&q, 1e21), "{\"source\":1e+21}");
+        assert_eq!(build_adextjson(&q, 1e-7), "{\"source\":1e-7}");
     }
 
     #[test]

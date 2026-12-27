@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let data = data(json!({
-        "djRadioId": query.truthy("djRadioId").map(|s| Value::String(s.into())).unwrap_or(Value::Null),
+        "djRadioId": query.truthy_value("djRadioId").unwrap_or(Value::Null),
         "sortIndex": query.or("sortIndex", json!(1)),
         "dataGapDays": query.or("dataGapDays", json!(7)),
         "dataType": query.or("dataType", json!(3)),

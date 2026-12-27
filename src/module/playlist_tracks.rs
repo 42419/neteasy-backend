@@ -12,7 +12,8 @@ use serde_json::{json, Value};
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     // 上游：query.tracks.split(',')；没传 tracks 会抛 TypeError（对外表现为 404）
-    let Some(tracks_param) = query.get("tracks") else {
+    let Some(Value::String(tracks_param)) = query.value("tracks") else {
+        // 缺失或非字符串时 .split 抛 TypeError（对外表现为 404）
         return Err(Answer::new(500, Value::Null, vec![]));
     };
     let tracks: Vec<&str> = tracks_param.split(',').collect();

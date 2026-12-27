@@ -8,13 +8,18 @@ use serde_json::json;
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let mut data = obj(json!({
         "ids": format!("[{}]", query.js("id")),
-        "level": query.js("level"),
+        "level": query.val("level"),
         "encodeType": "flac",
     }));
     let mut options = create_option(&query, "xeapi");
     let level = query.get("level").unwrap_or("");
     if level == "sky" {
-        data.insert("immerseType".into(), json!(query.truthy("immerseType").unwrap_or("c51")));
+        data.insert(
+            "immerseType".into(),
+            query
+                .truthy_value("immerseType")
+                .unwrap_or_else(|| json!("c51")),
+        );
     }
     if level == "vivid" {
         data.insert("encodeType".into(), json!("mp3"));

@@ -6,7 +6,7 @@ use crate::util::request::{AnswerResult, Request};
 use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let t = if query.get("t") == Some("1") { "like" } else { "unlike" };
+    let t = if query.js_loose_eq_int("t", 1.0) { "like" } else { "unlike" };
     let rtype = query.get("type").and_then(resource_type);
     let mut data = obj(json!({
         "threadId": format!("{}{}", rtype.unwrap_or("undefined"), query.js("id")),
@@ -14,7 +14,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     }));
     if rtype == Some("A_EV_2_") {
         // 动态：用请求里的 threadId；没传时和 JS 的 undefined 一样，字段不出现
-        match query.val("threadId") {
+        match query.value("threadId") {
             Some(v) => data.insert("threadId".into(), v),
             None => data.remove("threadId"),
         };

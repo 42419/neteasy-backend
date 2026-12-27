@@ -44,6 +44,9 @@ pub type AnswerResult = Result<Answer, Answer>;
 
 const SPECIAL_STATUS_CODES: [i64; 8] = [201, 302, 400, 502, 800, 801, 802, 803];
 
+/// 内部标记：让 Map 接口也能把任意 JSON 值（字符串/数字/数组等）作为请求 data。
+const RAW_DATA_KEY: &str = "\u{0}__neteasy_raw_data__\u{0}";
+
 const UA_LINUXAPI: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36";
 const LINUXAPI_KEY: &str = "rFgB&h#%2?^eDg:Q";
 const UA_WEAPI_PC: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0";
@@ -221,7 +224,7 @@ impl Request {
         let http = reqwest::Client::builder()
             // 上游 axios 默认不设总超时/连接超时（只有 options.timeout > 0 才限时）；
             // 跳转次数与 follow-redirects 默认值 maxRedirects=5 保持一致。
-            .redirect(reqwest::redirect::Policy::limited(5))
+            .redirect(reqwest::redirect::Policy::limited(21))
             // 并发请求（比如首页同时拉 4 个接口）复用连接、减少握手；小包请求不等 Nagle 合并
             .tcp_nodelay(true)
             .pool_idle_timeout(Duration::from_secs(90))
@@ -420,12 +423,34 @@ impl Request {
         let csrf = cookie.get("__csrf").cloned().unwrap_or_default();
         let now = now_ms();
 
-        let e_r_opt = options.e_r.clone().or_else(|| data.get("e_r").cloned());
+        // 非对象 JSON data（如 weblog 的字符串 data）：对应上游在原始值上不能写入属性，
+        // JSON.stringify 保持原始值；数组的属性同样不会进入 JSON 文本。
+        let raw_value = data.remove(RAW_DATA_KEY);
+        let payload_value = |raw: &Option<Value>, data: &Map<String, Value>| {
+            raw.clone().unwrap_or_else(|| Value::Object(data.clone()))
+        };
+        let e_r_opt = options
+            .e_r
+            .clone()
+            .or_else(|| raw_value.as_ref().and_then(|v| v.get("e_r").cloned()))
+            .or_else(|| {
+                if raw_value.is_none() {
+                    data.get("e_r").cloned()
+                } else {
+                    None
+                }
+            });
         let e_r_value = e_r_opt
             .map(|v| crate::util::index::to_boolean_value(&v))
             .unwrap_or(Value::Bool(ENCRYPT_RESPONSE));
-        let e_r = js_value_truthy(&e_r_value);
-        data.insert("e_r".into(), e_r_value);
+        let e_r = if raw_value.is_some() {
+            matches!(raw_value, Some(Value::Array(_))) && js_value_truthy(&e_r_value)
+        } else {
+            js_value_truthy(&e_r_value)
+        };
+        if raw_value.is_none() {
+            data.insert("e_r".into(), e_r_value);
+        }
 
         let strip_api = |u: &str| u.get(5..).unwrap_or("").to_string();
         let domain_or = |d: &str| {
@@ -450,8 +475,10 @@ impl Request {
             "weapi" => {
                 set(&mut headers, "Referer", domain_or(DOMAIN));
                 set(&mut headers, "User-Agent", ua_or(UA_WEAPI_PC));
-                data.insert("csrf_token".into(), Value::String(csrf));
-                let out = crypto::weapi(&Value::Object(data.clone()).to_string());
+                if raw_value.is_none() {
+                    data.insert("csrf_token".into(), Value::String(csrf));
+                }
+                let out = crypto::weapi(&payload_value(&raw_value, &data).to_string());
                 form.push(("params".into(), out.params));
                 form.push(("encSecKey".into(), out.enc_sec_key));
                 url = format!("{}/weapi/{}", domain_or(DOMAIN), strip_api(uri));
@@ -461,7 +488,7 @@ impl Request {
                 let inner = json!({
                     "method": "POST",
                     "url": format!("{}{}", domain_or(DOMAIN), uri),
-                    "params": Value::Object(data.clone()),
+                    "params": payload_value(&raw_value, &data),
                 });
                 let enc =
                     crypto::aes_ecb_encrypt(LINUXAPI_KEY.as_bytes(), inner.to_string().as_bytes())
@@ -706,8 +733,17 @@ impl Request {
                 };
                 set(&mut headers, "User-Agent", ua_or(default_ua));
                 if crypto_mode == "eapi" {
-                    data.insert("header".into(), Value::Object(header));
-                    let params = crypto::eapi(uri, &Value::Object(data.clone()).to_string());
+                    let text = match &raw_value {
+                        // 上游 eapi: typeof object === 'object' ? JSON.stringify(data) : data
+                        Some(Value::String(s)) => s.clone(),
+                        Some(v) if !v.is_array() => js_string(v),
+                        Some(v) => v.to_string(),
+                        None => {
+                            data.insert("header".into(), Value::Object(header));
+                            Value::Object(data.clone()).to_string()
+                        }
+                    };
+                    let params = crypto::eapi(uri, &text);
                     form.push(("params".into(), params));
                     url = format!("{}/eapi/{}", domain_or(EAPI_DOMAIN), strip_api(uri));
                 } else {
@@ -764,6 +800,18 @@ impl Request {
         options: Options,
     ) -> AnswerResult {
         self.request_once(uri, data, &options).await
+    }
+
+    /// 对应上游直接把任意 `query.data || {}` 交给 request 的模块（如 weblog）。
+    pub async fn request_value(&self, uri: &str, data: Value, options: Options) -> AnswerResult {
+        match data {
+            Value::Object(map) => self.request(uri, map, options).await,
+            other => {
+                let mut map = Map::new();
+                map.insert(RAW_DATA_KEY.to_string(), other);
+                self.request_once(uri, map, &options).await
+            }
+        }
     }
 
     async fn refresh_neapi_key(&self) {
@@ -827,7 +875,7 @@ impl Request {
         let proxy_client = if !options.proxy.is_empty() && !options.proxy.contains("pac") {
             reqwest::Proxy::all(&options.proxy).ok().map(|proxy| {
                 reqwest::Client::builder()
-                    .redirect(reqwest::redirect::Policy::limited(5))
+                    .redirect(reqwest::redirect::Policy::limited(21))
                     .tcp_nodelay(true)
                     .pool_idle_timeout(Duration::from_secs(90))
                     .no_proxy()

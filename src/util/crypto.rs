@@ -3,7 +3,10 @@
 //! 所有随机量都可以注入（`*_with` 系列函数），这样输出能和 Node 实现逐字节对拍
 //! （见 `scripts/gen_vectors.js` 和 `tests/crypto_vectors.rs`）。
 
-use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, BlockEncryptMut, KeyInit, KeyIvInit};
+use aes::cipher::{
+    block_padding::{NoPadding, Pkcs7},
+    BlockDecryptMut, BlockEncryptMut, KeyInit, KeyIvInit,
+};
 use aes_gcm::{aead::Aead, Aes128Gcm, Nonce};
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
@@ -70,17 +73,26 @@ pub fn aes_ecb_encrypt(key: &[u8], plain: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub fn aes_ecb_decrypt(key: &[u8], cipher: &[u8]) -> Result<Vec<u8>> {
-    let r =
-        match key.len() {
-            16 => ecb::Decryptor::<aes::Aes128>::new(key.into())
-                .decrypt_padded_vec_mut::<Pkcs7>(cipher),
-            24 => ecb::Decryptor::<aes::Aes192>::new(key.into())
-                .decrypt_padded_vec_mut::<Pkcs7>(cipher),
-            32 => ecb::Decryptor::<aes::Aes256>::new(key.into())
-                .decrypt_padded_vec_mut::<Pkcs7>(cipher),
-            n => return Err(CryptoError::KeyLen(n)),
-        };
-    r.map_err(|_| CryptoError::Decrypt)
+    // 上游用 CryptoJS `Pkcs7.unpad`：只盲减最后一个字节，不校验填充是否合法。
+    // 对齐该行为（非法填充时可能得到非法 UTF-8，由调用方按 Utf8.stringify 抛错）。
+    let mut plain = match key.len() {
+        16 => ecb::Decryptor::<aes::Aes128>::new(key.into())
+            .decrypt_padded_vec_mut::<NoPadding>(cipher),
+        24 => ecb::Decryptor::<aes::Aes192>::new(key.into())
+            .decrypt_padded_vec_mut::<NoPadding>(cipher),
+        32 => ecb::Decryptor::<aes::Aes256>::new(key.into())
+            .decrypt_padded_vec_mut::<NoPadding>(cipher),
+        n => return Err(CryptoError::KeyLen(n)),
+    }
+    .map_err(|_| CryptoError::Decrypt)?;
+    let pad = plain.last().copied().unwrap_or(0) as usize;
+    // CryptoJS 的 `sigBytes -= nPaddingBytes` 允许变成负数：Latin1.stringify 对负长度循环 0 次 -> 空串。
+    if pad >= plain.len() {
+        plain.clear();
+    } else {
+        plain.truncate(plain.len() - pad);
+    }
+    Ok(plain)
 }
 
 pub fn md5_hex(data: impl AsRef<[u8]>) -> String {

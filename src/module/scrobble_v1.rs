@@ -3,7 +3,7 @@ use crate::util::index::{js_string, now_ms, Cookie, Query};
 use crate::util::request::AnswerResult;
 use crate::util::ncbl;
 use crate::util::request::{Answer, Request};
-use serde_json::json;
+use serde_json::{json, Value};
 
 fn js_number(s: Option<&str>) -> f64 {
     let Some(s) = s else { return f64::NAN };
@@ -83,7 +83,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     } else {
         source_id_raw
     };
-    let source_name = query.truthy("source").unwrap_or("list").to_string();
+    let source_name: Value = query.truthy_value("source").unwrap_or_else(|| json!("list"));
 
     let header_cookie = query.header_cookie();
     let mut cookie_obj = if !query.cookie.is_empty() {
@@ -115,7 +115,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         name: query.truthy("name").unwrap_or("").to_string(),
         artist: query.truthy("artist").unwrap_or("").to_string(),
         bitrate,
-        level: query.truthy("level").unwrap_or("exhigh").to_string(),
+        level: query.truthy_value("level").unwrap_or_else(|| json!("exhigh")),
         vip: query.get("vip") == Some("true"),
         time: total_time,
     };

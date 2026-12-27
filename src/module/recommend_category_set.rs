@@ -5,25 +5,23 @@ use crate::util::option::create_option;
 use crate::util::request::{AnswerResult, Request};
 use serde_json::json;
 
-fn js_number(s: &str) -> serde_json::Value {
-    let t = s.trim();
-    if t.is_empty() {
-        return json!(0);
-    }
-    match t.parse::<f64>() {
-        Ok(n) if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 => json!(n as i64),
-        Ok(n) => json!(n),
-        Err(_) => serde_json::Value::Null,
-    }
-}
+use crate::util::index::{js_number_to_json, js_number_value, js_string};
+use serde_json::Value;
+
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let tag_ids: Vec<serde_json::Value> = query
-        .get("tags")
-        .unwrap_or("undefined")
+    let tags_value = query
+        .value("tags")
+        .unwrap_or_else(|| json!("undefined"));
+    let tag_ids: Vec<Value> = js_string(&tags_value)
         .split(',')
-        .map(js_number)
+        .map(|part| {
+            js_number_to_json(js_number_value(&Value::String(part.to_string())))
+        })
         .collect();
-    let category = js_number(query.get("category").unwrap_or("undefined"));
+    let category = match query.value("category") {
+        Some(v) => js_number_to_json(js_number_value(&v)),
+        None => Value::Null,
+    };
     let tags = json!({ "tagIds": tag_ids, "categoryId": category });
     let data = obj(json!({ "tags": tags.to_string() }));
     request

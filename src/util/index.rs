@@ -35,8 +35,11 @@ pub fn to_boolean_value(v: &Value) -> Value {
     match v {
         Value::Bool(b) => Value::Bool(*b),
         Value::String(s) if s.is_empty() => Value::String(String::new()),
+        // 上游 `val === 'true' || val == '1'`：字符串与字符串比较是严格字面相等；
+        // 数组/对象走 ToPrimitive 后与 `'1'` 做抽象相等（例如 `[1] == '1'` 为 true）。
         Value::String(s) => Value::Bool(s == "true" || s == "1"),
         Value::Number(n) => Value::Bool(n.as_f64() == Some(1.0)),
+        Value::Array(_) => Value::Bool(js_string(v) == "1"),
         _ => Value::Bool(false),
     }
 }
@@ -174,31 +177,104 @@ pub fn js_normalize_json(v: &mut Value) {
     }
 }
 
-/// JS `parseInt(str)` 的常用子集：忽略前导空白，读取可选正负号、十六进制或十进制数字前缀，失败返回 None。
-pub fn js_parse_int(s: &str) -> Option<i64> {
+/// JS `parseInt(str)`（无 radix 参数）：按 IEEE-754 double 返回；非数字返回 None（NaN）。
+/// 忽略前导空白，支持正负号、`0x/0X` 十六进制前缀；`0x` 后没有合法十六进制数字时是 NaN。
+pub fn js_parse_int(s: &str) -> Option<f64> {
     let t = s.trim_start();
     let (sign, rest) = match t.as_bytes().first() {
-        Some(b'-') => (-1i64, &t[1..]),
-        Some(b'+') => (1, &t[1..]),
-        _ => (1, t),
+        Some(b'-') => (-1.0f64, &t[1..]),
+        Some(b'+') => (1.0f64, &t[1..]),
+        _ => (1.0f64, t),
     };
     if let Some(hex_body) = rest.strip_prefix("0x").or_else(|| rest.strip_prefix("0X")) {
-        let digits: String = hex_body
-            .chars()
-            .take_while(|c| c.is_ascii_hexdigit())
+        let digits: Vec<u8> = hex_body
+            .bytes()
+            .take_while(|b| b.is_ascii_hexdigit())
             .collect();
-        if !digits.is_empty() {
-            return i64::from_str_radix(&digits, 16).ok().map(|n| n * sign);
+        if digits.is_empty() {
+            return None;
         }
-        // `parseInt("0x")` 没有有效的十六进制数字，退化为读取前导的 `0`。
-        return Some(0);
+        let mut n = 0.0f64;
+        for b in digits {
+            let d = match b {
+                b'0'..=b'9' => (b - b'0') as f64,
+                b'a'..=b'f' => (b - b'a' + 10) as f64,
+                b'A'..=b'F' => (b - b'A' + 10) as f64,
+                _ => unreachable!(),
+            };
+            n = n * 16.0 + d;
+        }
+        return Some(n * sign);
     }
     let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
     if digits.is_empty() {
         None
     } else {
-        digits.parse::<i64>().ok().map(|n| n * sign)
+        // Rust 的十进制浮点解析正确舍入到最近的 double，和 JS parseInt 一致。
+        digits.parse::<f64>().ok().map(|n| n * sign)
     }
+}
+
+/// JS `Number.prototype.toString()`（十进制）的有限数格式：绝对值在 [1e-6, 1e21) 用十进制，
+/// 其他用科学计数法并显式带 `+`/`-` 指数。
+pub fn js_number_to_string(n: f64) -> String {
+    if n.is_nan() {
+        return "NaN".into();
+    }
+    if n == 0.0 {
+        return "0".into();
+    }
+    if n.is_infinite() {
+        return if n > 0.0 {
+            "Infinity".into()
+        } else {
+            "-Infinity".into()
+        };
+    }
+    let abs = n.abs();
+    if abs >= 1e21 || abs < 1e-6 {
+        let debug = format!("{n:?}");
+        if let Some((mantissa, exp)) = debug.split_once('e') {
+            if let Ok(exp_i) = exp.parse::<i32>() {
+                return format!("{mantissa}e{}{}", if exp_i >= 0 { "+" } else { "" }, exp_i);
+            }
+        }
+        debug
+    } else {
+        format!("{n}")
+    }
+}
+
+/// JS `JSON.stringify` 的数字文本：NaN/Infinity → null，-0 → 0，其余同 Number#toString。
+pub fn js_json_number(n: f64) -> String {
+    if !n.is_finite() {
+        "null".into()
+    } else if n == 0.0 {
+        "0".into()
+    } else {
+        js_number_to_string(n)
+    }
+}
+
+/// 把 JS number 转成 serde_json Value：非有限数变成 null；有限整数在可表示范围内保留整数形式。
+pub fn js_number_to_json(n: f64) -> Value {
+    if !n.is_finite() {
+        return Value::Null;
+    }
+    if n == 0.0 {
+        return Value::from(0);
+    }
+    if n.fract() == 0.0 {
+        if (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&n) {
+            return Value::Number((n as i64).into());
+        }
+        if (0.0..18_446_744_073_709_551_616.0).contains(&n) {
+            return Value::Number((n as u64).into());
+        }
+    }
+    serde_json::Number::from_f64(n)
+        .map(Value::Number)
+        .unwrap_or(Value::Null)
 }
 
 pub fn now_ms() -> u128 {
@@ -214,7 +290,10 @@ pub fn js_string(v: &Value) -> String {
         Value::String(s) => s.clone(),
         Value::Null => "null".into(),
         Value::Bool(b) => if *b { "true" } else { "false" }.into(),
-        Value::Number(n) => n.to_string(),
+        Value::Number(n) => {
+            let f = n.as_f64().unwrap_or(f64::NAN);
+            js_number_to_string(f)
+        }
         Value::Array(a) => a
             .iter()
             .map(|x| {
@@ -258,6 +337,16 @@ pub fn js_number_value(v: &Value) -> f64 {
         Value::String(s) => js_number_from_str(s),
         Value::Array(_) => js_number_from_str(&js_string(v)),
         Value::Object(_) => f64::NAN,
+    }
+}
+
+/// JS `parseInt(v)`（`v` 已经过 `|| 默认值` 的 truthy 判断）；缺失/空串由调用方换成默认值。
+pub fn js_parse_int_or(v: Option<&Value>, fallback: f64) -> Value {
+    match v {
+        None => js_number_to_json(fallback),
+        Some(v) => js_parse_int(&js_string(v))
+            .map(js_number_to_json)
+            .unwrap_or(Value::Null),
     }
 }
 
@@ -408,10 +497,12 @@ impl Query {
     }
 
     /// 对应 JS 里的 `query.key` 值；GET query 为字符串，JSON body 保留原始类型。
+    /// 显式 JSON `null` 也会返回 `Some`，内部用特殊标记与缺失/`undefined` 区分；
+    /// `obj`/`data`/`strip_null` 会把该标记还原为真正的 JSON `null`。
     pub fn val(&self, key: &str) -> Option<Value> {
         if let Some(v) = self.raw_body.get(key) {
             if v.is_null() {
-                return None;
+                return Some(Value::String(EXPLICIT_NULL_SENTINEL.to_string()));
             }
             return Some(v.clone());
         }
@@ -496,16 +587,35 @@ impl Query {
     }
 }
 
+/// `Query::val` 用来表示“显式 JSON null”的内部标记；正常请求值不会包含 NUL 字符。
+const EXPLICIT_NULL_SENTINEL: &str = "\u{0}__neteasy_explicit_null__\u{0}";
+
+/// 把内部显式 null 标记递归还原成真正的 JSON `null`。
+fn restore_explicit_nulls(v: Value) -> Value {
+    match v {
+        Value::String(s) if s == EXPLICIT_NULL_SENTINEL => Value::Null,
+        Value::Array(a) => Value::Array(a.into_iter().map(restore_explicit_nulls).collect()),
+        Value::Object(m) => Value::Object(
+            m.into_iter()
+                .map(|(k, v)| (k, restore_explicit_nulls(v)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
 /// 由 `json!({...})` 字面量构造请求的 `data` 对象（保留插入顺序）。
 ///
 /// 值为 `null` 的字段会被丢弃：对应 JS 里 `undefined` 在 `JSON.stringify` 时被省略
 ///（比如没传 `cursor` 参数时，请求里就不应该有这个字段）。
+/// 但来自 `query.val` 的显式 JSON `null` 会保留为真正的 `null`。
 pub fn obj(v: Value) -> Data {
     match v {
-        Value::Object(mut m) => {
-            m.retain(|_, v| !v.is_null());
-            m
-        }
+        Value::Object(m) => m
+            .into_iter()
+            .filter(|(_, v)| !v.is_null())
+            .map(|(k, v)| (k, restore_explicit_nulls(v)))
+            .collect(),
         _ => Data::new(),
     }
 }
@@ -513,12 +623,16 @@ pub fn obj(v: Value) -> Data {
 /// 与 [`obj`] 相同，但保留 `null`（上游显式写 `|| null` 时 JSON.stringify 会输出 null）。
 pub fn data(v: Value) -> Data {
     match v {
-        Value::Object(m) => m,
+        Value::Object(m) => m
+            .into_iter()
+            .map(|(k, v)| (k, restore_explicit_nulls(v)))
+            .collect(),
         _ => Data::new(),
     }
 }
 
 /// 递归去掉对象里的 null 字段（模拟 JS 的 undefined 在 JSON.stringify 中被省略）。
+/// `query.val` 产生的显式 JSON null 标记会还原成 null 并保留。
 pub fn strip_null(v: Value) -> Value {
     match v {
         Value::Object(m) => Value::Object(
@@ -528,6 +642,7 @@ pub fn strip_null(v: Value) -> Value {
                 .collect(),
         ),
         Value::Array(a) => Value::Array(a.into_iter().map(strip_null).collect()),
+        Value::String(s) if s == EXPLICIT_NULL_SENTINEL => Value::Null,
         other => other,
     }
 }
@@ -589,13 +704,74 @@ mod tests {
 
     #[test]
     fn js_parse_int_handles_hex_and_invalid_hex_prefix() {
-        assert_eq!(js_parse_int("0x10"), Some(16));
-        assert_eq!(js_parse_int("  -0X1f!"), Some(-31));
-        assert_eq!(js_parse_int("+0x0"), Some(0));
-        assert_eq!(js_parse_int("0x"), Some(0));
-        assert_eq!(js_parse_int("0xg"), Some(0));
-        assert_eq!(js_parse_int(" 12abc"), Some(12));
+        assert_eq!(js_parse_int("0x10"), Some(16.0));
+        assert_eq!(js_parse_int("  -0X1f!"), Some(-31.0));
+        assert_eq!(js_parse_int("+0x0"), Some(0.0));
+        // Node: parseInt("0x") / parseInt("0xg") 都是 NaN
+        assert_eq!(js_parse_int("0x"), None);
+        assert_eq!(js_parse_int("0xg"), None);
+        assert_eq!(js_parse_int(" 12abc"), Some(12.0));
         assert_eq!(js_parse_int("abc"), None);
+        // 超过 double 精度的数字按 JS Number 舍入
+        assert_eq!(
+            js_parse_int("99999999999999999999"),
+            Some(100000000000000000000.0)
+        );
+        assert_eq!(js_parse_int("9007199254740993"), Some(9007199254740992.0));
+        assert_eq!(js_number_to_string(9007199254740992.0), "9007199254740992");
+    }
+
+    #[test]
+    fn js_number_formatting_matches_js_to_string_thresholds() {
+        assert_eq!(js_number_to_string(1e19), "10000000000000000000");
+        assert_eq!(js_number_to_string(1e20), "100000000000000000000");
+        assert_eq!(js_number_to_string(1e21), "1e+21");
+        assert_eq!(js_number_to_string(1.5e21), "1.5e+21");
+        assert_eq!(js_number_to_string(1e-7), "1e-7");
+        assert_eq!(js_number_to_string(1e-6), "0.000001");
+        assert_eq!(
+            js_number_to_string(1.2345678901234567e20),
+            "123456789012345670000"
+        );
+        assert_eq!(js_number_to_string(-0.0), "0");
+        assert_eq!(js_number_to_string(f64::NAN), "NaN");
+        assert_eq!(js_number_to_string(f64::INFINITY), "Infinity");
+        assert_eq!(js_json_number(f64::NAN), "null");
+        assert_eq!(js_json_number(f64::INFINITY), "null");
+        assert_eq!(js_json_number(-0.0), "0");
+        assert_eq!(js_number_to_json(1e19), json!(10000000000000000000u64));
+        assert_eq!(js_number_to_json(f64::NAN), Value::Null);
+    }
+
+    #[test]
+    fn query_val_preserves_explicit_json_null_in_obj_data_and_strip_null() {
+        let mut q = Query::default();
+        q.raw_body.insert("explicit".into(), Value::Null);
+        q.params.insert("plain".into(), "v".into());
+
+        // obj：显式 null 保留，缺失字段省略
+        let d = obj(json!({
+            "explicit": q.val("explicit"),
+            "missing": q.val("missing"),
+            "nested": [q.val("explicit")],
+        }));
+        assert!(d.contains_key("explicit"));
+        assert_eq!(d["explicit"], Value::Null);
+        assert!(!d.contains_key("missing"));
+        assert_eq!(d["nested"], json!([null]));
+
+        let d2 = data(json!({ "explicit": q.val("explicit"), "missing": q.val("missing") }));
+        assert_eq!(d2["explicit"], Value::Null);
+        assert_eq!(d2["missing"], Value::Null);
+
+        let v = strip_null(json!({
+            "explicit": q.val("explicit"),
+            "missing": q.val("missing"),
+            "nested": { "explicit": q.val("explicit") },
+        }));
+        assert_eq!(v["explicit"], Value::Null);
+        assert!(v.get("missing").is_none());
+        assert_eq!(v["nested"]["explicit"], Value::Null);
     }
 
     #[test]
@@ -689,6 +865,15 @@ mod tests {
         assert!(to_boolean(&Value::String("true".into())));
         assert!(to_boolean(&Value::String("1".into())));
         assert!(!to_boolean(&Value::String("false".into())));
+        // JS: `val === 'true' || val == '1'`；字符串与字符串是字面比较，
+        // 而数组走 ToPrimitive 后 `[1] == '1'` 为 true。
+        assert!(!to_boolean(&json!("01")));
+        assert!(!to_boolean(&json!("1e0")));
+        assert!(!to_boolean(&json!(" 1 ")));
+        assert!(to_boolean(&json!(1)));
+        assert!(to_boolean(&json!([1])));
+        assert!(!to_boolean(&json!([1, 2])));
+        assert_eq!(to_boolean_value(&json!("")), json!(""));
     }
 
     #[test]

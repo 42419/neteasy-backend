@@ -9,7 +9,10 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let sale_type = query.truthy("type").unwrap_or("daily");
     let mut data = obj(json!({ "albumType": query.or("albumType", json!(0)) }));
     if sale_type == "year" {
-        data.insert("year".into(), query.val("year").unwrap_or(serde_json::Value::Null));
+        // 上游 `year: query.year`：缺失（undefined）省略，显式 null 保留。
+        if let Some(v) = query.value("year") {
+            data.insert("year".into(), v);
+        }
     }
     request
         .request(

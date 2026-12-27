@@ -5,15 +5,14 @@ use crate::util::request::{AnswerResult, Request};
 use serde_json::{json, Value};
 
 pub async fn handle(mut query: Query, request: &Request) -> AnswerResult {
-    let id_value = query
-        .truthy("id")
-        .map(|s| Value::String(s.to_string()))
-        .unwrap_or_else(|| json!(-2));
-    if !query.truthy("artist").is_some() {
+    let id_value = query.truthy_value("id").unwrap_or_else(|| json!(-2));
+    if query.truthy("artist").is_none() {
         query.params.insert("artist".into(), "未知".into());
+        query.raw_body.insert("artist".into(), json!("未知"));
     }
-    if !query.truthy("album").is_some() {
+    if query.truthy("album").is_none() {
         query.params.insert("album".into(), "未知".into());
+        query.raw_body.insert("album".into(), json!("未知"));
     }
     let check_song = crate::util::index::strip_null(json!({
         "md5": query.val("md5"),

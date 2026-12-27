@@ -7,7 +7,10 @@ use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     // 上游：query.keyword || query.keywords || ''
-    let keyword = query.truthy("keyword").or(query.truthy("keywords")).unwrap_or("");
+    let keyword = query
+        .truthy_value("keyword")
+        .or_else(|| query.truthy_value("keywords"))
+        .unwrap_or_else(|| json!(""));
     let data = obj(json!({
         "keyword": keyword,
         "limit": query.or("limit", json!(30)),

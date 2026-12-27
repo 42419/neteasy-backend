@@ -265,14 +265,14 @@ pub struct SongInfo {
     pub name: String,
     pub artist: String,
     pub bitrate: f64,
-    pub level: String,
+    pub level: Value,
     pub vip: bool,
     pub time: f64,
 }
 
 pub struct SourceInfo {
     pub id: String,
-    pub name: String,
+    pub name: Value,
 }
 
 fn num_value(v: f64) -> Value {
@@ -334,13 +334,13 @@ pub fn build_plv(ctx: &Context, song: &SongInfo, source: &SourceInfo) -> Value {
     m.insert("bitrate".into(), num_value(song.bitrate));
     m.insert("type".into(), json!("song"));
     m.insert("is_listentogether".into(), json!(0));
-    m.insert("source".into(), json!(source.name));
+    m.insert("source".into(), source.name.clone());
     m.insert("is_heart".into(), json!(0));
     m.insert("resource_ratio".into(), json!(""));
     m.insert("resource_time".into(), num_value(song.time));
     m.insert("musiceffect_id".into(), json!(""));
     m.insert("app_mode".into(), json!(2));
-    m.insert("bitrate_level".into(), json!(song.level));
+    m.insert("bitrate_level".into(), song.level.clone());
     m.insert("_addrefer".into(), json!(add_refer));
     m.insert("_multirefers".into(), json!(multi_refers));
     m.insert("vipType".into(), json!(ctx.auth_vip_type));
@@ -378,7 +378,7 @@ pub fn build_pld(ctx: &Context, song: &SongInfo, source: &SourceInfo, played: f6
     m.insert("time".into(), num_value(played));
     m.insert("type".into(), json!("song"));
     m.insert("is_listentogether".into(), json!(0));
-    m.insert("source".into(), json!(source.name));
+    m.insert("source".into(), source.name.clone());
     m.insert("is_heart".into(), json!(0));
     m.insert("realtime".into(), num_value(played));
     m.insert("resource_ratio".into(), json!(""));
@@ -388,7 +388,7 @@ pub fn build_pld(ctx: &Context, song: &SongInfo, source: &SourceInfo, played: f6
     m.insert("lyriceffect".into(), json!("default"));
     m.insert("displayMode".into(), json!("classic"));
     m.insert("bitrate".into(), num_value(song.bitrate));
-    m.insert("bitrate_level".into(), json!(song.level));
+    m.insert("bitrate_level".into(), song.level.clone());
     m.insert("_addrefer".into(), json!(add_refer));
     m.insert("_multirefers".into(), json!(multi_refers));
     m.insert("vipType".into(), json!(ctx.auth_vip_type));

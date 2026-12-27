@@ -6,7 +6,7 @@ use crate::util::request::{AnswerResult, Request};
 use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let persist_id = query.val("md5");
+    let persist_id = query.value("md5");
     let mut song = serde_json::Map::new();
     song.insert("title".into(), query.or("title", json!("")));
     song.insert("album".into(), query.or("album", json!("")));

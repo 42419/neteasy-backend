@@ -1,5 +1,5 @@
 //! `/voice/upload`：上传音色音频到 NOS 并创建声音作品（对应 `module/voice_upload.js`）。
-use crate::util::index::{js_loose_eq_int, obj, Query};
+use crate::util::index::{obj, Query};
 use crate::util::request::{Answer, AnswerResult};
 use crate::util::option::create_option;
 use crate::util::request::Request;
@@ -75,7 +75,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         // 区分 imgId 缺失（undefined，JSON 省略）与显式 null（保留 null）
         upload_image(&query, request).await?.get("imgId").cloned()
     } else {
-        query.get("coverImgId").map(|s| Value::String(s.to_string()))
+        query.value("coverImgId")
     };
 
     let token_data = obj(json!({
@@ -189,17 +189,17 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     voice_obj.insert("name".into(), json!(filename));
     voice_obj.insert(
         "autoPublish".into(),
-        json!(query.get("autoPublish").map(|s| js_loose_eq_int(s, 1.0)).unwrap_or(false)),
+        json!(query.js_loose_eq_int("autoPublish", 1.0)),
     );
     voice_obj.insert(
         "autoPublishText".into(),
-        json!(query.truthy("autoPublishText").unwrap_or("")),
+        query.truthy_value("autoPublishText").unwrap_or_else(|| json!("")),
     );
-    if let Some(v) = query.get("description") {
-        voice_obj.insert("description".into(), json!(v));
+    if let Some(v) = query.value("description") {
+        voice_obj.insert("description".into(), v);
     }
-    if let Some(v) = query.get("voiceListId") {
-        voice_obj.insert("voiceListId".into(), json!(v));
+    if let Some(v) = query.value("voiceListId") {
+        voice_obj.insert("voiceListId".into(), v);
     }
     if let Some(v) = cover_img_id {
         voice_obj.insert("coverImgId".into(), v);
@@ -207,34 +207,29 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     if let Some(v) = doc_id {
         voice_obj.insert("dfsId".into(), v);
     }
-    if let Some(v) = query.get("categoryId") {
-        voice_obj.insert("categoryId".into(), json!(v));
+    if let Some(v) = query.value("categoryId") {
+        voice_obj.insert("categoryId".into(), v);
     }
-    if let Some(v) = query.get("secondCategoryId") {
-        voice_obj.insert("secondCategoryId".into(), json!(v));
+    if let Some(v) = query.value("secondCategoryId") {
+        voice_obj.insert("secondCategoryId".into(), v);
     }
-    let composed = match query.truthy("composedSongs") {
-        Some(s) => s.split(',').map(|x| json!(x)).collect::<Vec<_>>(),
+    let composed = match query.truthy_value("composedSongs") {
+        Some(Value::String(s)) => s.split(',').map(|x| json!(x)).collect::<Vec<_>>(),
+        Some(_) => return Err(Answer::new(500, Value::Null, vec![])),
         None => Vec::new(),
     };
     voice_obj.insert("composedSongs".into(), Value::Array(composed));
     voice_obj.insert(
         "privacy".into(),
-        json!(query.get("privacy").map(|s| js_loose_eq_int(s, 1.0)).unwrap_or(false)),
+        json!(query.js_loose_eq_int("privacy", 1.0)),
     );
     voice_obj.insert(
         "publishTime".into(),
-        query
-            .truthy("publishTime")
-            .map(|s| json!(s))
-            .unwrap_or(json!(0)),
+        query.truthy_value("publishTime").unwrap_or_else(|| json!(0)),
     );
     voice_obj.insert(
         "orderNo".into(),
-        query
-            .truthy("orderNo")
-            .map(|s| json!(s))
-            .unwrap_or(json!(1)),
+        query.truthy_value("orderNo").unwrap_or_else(|| json!(1)),
     );
     let voice_data = Value::Array(vec![Value::Object(voice_obj)]).to_string();
 
