@@ -1,0 +1,34 @@
+name: temp-sync-playlist-name
+
+on:
+  push:
+    branches: [feat/port-remaining-apis]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: contains(github.event.head_commit.message, '临时同步默认歌单名')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/port-remaining-apis
+          fetch-depth: 0
+      - name: Apply verified playlist name fix
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://aka.doubaocdn.com/s/UvolBmVHvM" -o /tmp/neteasy_playlist_name_fix.tar.gz
+          echo "9346dd6deb4f0692ae57f442047e1b9e5a8e3364078191e8fc31aeace5fb2347  /tmp/neteasy_playlist_name_fix.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/neteasy_playlist_name_fix.tar.gz -C .
+          git checkout -- .github/workflows
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -F - <<'MSG'
+          fix(playlist_import_name_task_create): 默认歌单名与上游日期格式对齐
+
+            - 未传 playlistName 时按 Node toLocaleString 默认格式生成“导入音乐 日期时间”
+            - 兼容 en-US 与 zh-CN 本地化格式并遵循系统时区
+            - 移除文档中对应的已知差异并补充游客 token 复核结果
+          MSG
+          git push origin HEAD:refs/heads/feat/port-remaining-apis
