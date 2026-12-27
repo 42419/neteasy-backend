@@ -8,7 +8,13 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let mut data = Data::new();
     for (key, value) in &query.params {
         if key.strip_prefix("/api").is_some_and(|rest| rest.starts_with('/')) {
-            data.insert(key.clone(), Value::String(value.clone()));
+            // JSON body 里 /api/... 的嵌套对象/数组/数字保留原始类型
+            let v = query
+                .raw_body
+                .get(key)
+                .cloned()
+                .unwrap_or_else(|| Value::String(value.clone()));
+            data.insert(key.clone(), v);
         }
     }
     request.request("/api/batch", data, create_option(&query, "")).await

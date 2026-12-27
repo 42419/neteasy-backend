@@ -8,9 +8,16 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let mut ext = serde_json::Map::new();
     if let Some(lat) = query.get("latitude") {
         let time = (now_ms() / 1000) as u64;
+        // JSON.stringify 会省略 undefined 的 lon；只有显式传了 longitude 才写入
+        let mut lbs = serde_json::Map::new();
+        lbs.insert("lat".into(), json!(lat));
+        if let Some(lon) = query.get("longitude") {
+            lbs.insert("lon".into(), json!(lon));
+        }
+        lbs.insert("time".into(), json!(time));
         ext.insert(
             "lbsInfoList".into(),
-            json!([{ "lat": lat, "lon": query.get("longitude"), "time": time }]),
+            json!([serde_json::Value::Object(lbs)]),
         );
     }
     ext.insert("noAidjToAidj".into(), json!(false));

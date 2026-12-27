@@ -15,11 +15,26 @@ fn js_truthy(v: &Value) -> bool {
 }
 
 fn number_or(v: &str, fallback: f64) -> f64 {
+    // JS Number(string)
     let t = v.trim();
     if t.is_empty() {
         return 0.0;
     }
-    t.parse::<f64>().ok().filter(|n| n.is_finite()).unwrap_or(fallback)
+    match t {
+        "Infinity" | "+Infinity" => return fallback,
+        "-Infinity" => return fallback,
+        _ => {}
+    }
+    let parsed = if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        u128::from_str_radix(hex, 16).map(|n| n as f64).ok()
+    } else if let Some(bin) = t.strip_prefix("0b").or_else(|| t.strip_prefix("0B")) {
+        u128::from_str_radix(bin, 2).map(|n| n as f64).ok()
+    } else if let Some(oct) = t.strip_prefix("0o").or_else(|| t.strip_prefix("0O")) {
+        u128::from_str_radix(oct, 8).map(|n| n as f64).ok()
+    } else {
+        t.parse::<f64>().ok()
+    };
+    parsed.filter(|n| n.is_finite()).unwrap_or(fallback)
 }
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
@@ -29,7 +44,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         None => 167.0,
     };
     let adextjson = query
-        .get("adextjson")
+        .truthy("adextjson")
         .map(str::to_string)
         .unwrap_or_else(|| {
             let src = if source.is_finite() { source } else { 167.0 };
@@ -45,7 +60,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         .request(&uri, data, create_option_with(&query, "xeapi", "android"))
         .await?;
     let raw = res.body;
-    let mut req_id = String::new();
+    let mut req_id: Value = Value::String(String::new());
     let first_ad = raw.get("ads").and_then(|v| match v {
         Value::Object(m) => m.values().next(),
         Value::Array(a) => a.first(),
@@ -58,29 +73,29 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
                     Value::String(s) => {
                         if let Ok(Value::Object(o)) = serde_json::from_str::<Value>(s) {
                             if let Some(v) = o.get("req_id").filter(|v| js_truthy(v)) {
-                                req_id = crate::util::index::js_string(v);
+                                req_id = v.clone();
                             }
                         }
                     }
                     Value::Object(o) => {
                         if let Some(v) = o.get("req_id").filter(|v| js_truthy(v)) {
-                            req_id = crate::util::index::js_string(v);
+                            req_id = v.clone();
                         }
                     }
                     _ => {}
                 }
             }
-            if req_id.is_empty() {
+            if !js_truthy(&req_id) {
                 if let Some(v) = ad.get("adLogId").and_then(|v| v.get("requestId")).filter(|v| js_truthy(v)) {
-                    req_id = crate::util::index::js_string(v);
+                    req_id = v.clone();
                 }
             }
-            if req_id.is_empty() {
+            if !js_truthy(&req_id) {
                 if let Some(v) = ad.get("reqId").filter(|v| js_truthy(v)) {
-                    req_id = crate::util::index::js_string(v);
+                    req_id = v.clone();
                 }
             }
-            if req_id.is_empty() {
+            if !js_truthy(&req_id) {
                 if let Some(ext) = ad.get("extJson") {
                     let parsed = match ext {
                         Value::String(s) => serde_json::from_str::<Value>(s).ok(),
@@ -92,7 +107,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
                         .and_then(|c| c.get("req_id"))
                         .filter(|v| js_truthy(v))
                     {
-                        req_id = crate::util::index::js_string(v);
+                        req_id = v.clone();
                     }
                 }
             }

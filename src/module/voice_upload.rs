@@ -1,5 +1,5 @@
 //! `/voice/upload`：上传音色音频到 NOS 并创建声音作品（对应 `module/voice_upload.js`）。
-use crate::util::index::{obj, Query};
+use crate::util::index::{js_loose_eq_int, obj, Query};
 use crate::util::request::{Answer, AnswerResult};
 use crate::util::option::create_option;
 use crate::util::request::Request;
@@ -23,11 +23,6 @@ fn create_dupkey() -> String {
         s[i] = b'-';
     }
     String::from_utf8(s).unwrap_or_default()
-}
-
-fn js_loose_eq_one(s: &str) -> bool {
-    let t = s.trim();
-    !t.is_empty() && t.parse::<f64>().map(|v| v == 1.0).unwrap_or(false)
 }
 
 fn extract_upload_id(xml: &str) -> Option<String> {
@@ -77,7 +72,8 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         .unwrap_or(fallback_name);
 
     let cover_img_id: Option<Value> = if query.file("imgFile").is_some() {
-        Some(upload_image(&query, request).await?["imgId"].clone())
+        // 区分 imgId 缺失（undefined，JSON 省略）与显式 null（保留 null）
+        upload_image(&query, request).await?.get("imgId").cloned()
     } else {
         query.get("coverImgId").map(|s| Value::String(s.to_string()))
     };
@@ -100,7 +96,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         return Err(Answer::new(500, Value::Null, vec![]));
     }
     let object_key = object_key_raw.replace('/', "%2F");
-    let doc_id = result.get("docId").cloned().unwrap_or(Value::Null);
+    let doc_id: Option<Value> = result.get("docId").cloned();
     let nos_token = result.get("token").and_then(Value::as_str).unwrap_or("");
     let mimetype = if song_file.mimetype.is_empty() {
         "audio/mpeg"
@@ -193,7 +189,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     voice_obj.insert("name".into(), json!(filename));
     voice_obj.insert(
         "autoPublish".into(),
-        json!(query.get("autoPublish").map(js_loose_eq_one).unwrap_or(false)),
+        json!(query.get("autoPublish").map(|s| js_loose_eq_int(s, 1.0)).unwrap_or(false)),
     );
     voice_obj.insert(
         "autoPublishText".into(),
@@ -208,7 +204,9 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     if let Some(v) = cover_img_id {
         voice_obj.insert("coverImgId".into(), v);
     }
-    voice_obj.insert("dfsId".into(), doc_id);
+    if let Some(v) = doc_id {
+        voice_obj.insert("dfsId".into(), v);
+    }
     if let Some(v) = query.get("categoryId") {
         voice_obj.insert("categoryId".into(), json!(v));
     }
@@ -222,7 +220,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     voice_obj.insert("composedSongs".into(), Value::Array(composed));
     voice_obj.insert(
         "privacy".into(),
-        json!(query.get("privacy").map(js_loose_eq_one).unwrap_or(false)),
+        json!(query.get("privacy").map(|s| js_loose_eq_int(s, 1.0)).unwrap_or(false)),
     );
     voice_obj.insert(
         "publishTime".into(),

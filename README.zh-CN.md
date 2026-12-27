@@ -20,7 +20,7 @@
 | `util/xeapiKey.js`     | `src/util/xeapi_key.rs`   | xeapi 公钥与会话状态                                  |
 | `module/*.js`          | `src/module/*.rs`         | 一个接口一个文件；`song_url_v1` 对应 `/song/url/v1`   |
 | `server.js`            | `src/server.rs`           | HTTP 路由、query/cookie 处理、Set-Cookie              |
-| `generateConfig.js`    | `src/generate_config.rs`  | 匿名 token 与 xeapi 公钥的启动初始化                  |
+| `generateConfig.js`    | `src/generate_config.rs`  | 设备 ID、xeapi 公钥与 neapi 配置的启动初始化          |
 
 对照的上游版本：NeteaseCloudMusicApi 4.42.1（`9140952`）。
 
@@ -100,16 +100,16 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 详见 [docs/content-api.md](docs/content-api.md)。
 
 其余 200 个接口（含登录、云盘、消息、主播/音乐人、播客、一起听、上传、NCBL `scrobble/v1`、反作弊 checkToken、neapi、解灰等）已按 MFC-Creations/NeteaseCloudMusicApi 4.42.1 全部移植，目前在 `docs/content-api.md` 的清单里可查看。
-`/register/anonimous`、`/register/xeapikey` 继续用于启动初始化。
+`/register/anonimous`、`/register/xeapikey` 仍作为普通接口保留；启动只初始化设备 ID、xeapi 公钥与 neapi 配置。
 
 ## 与上游的差异
 
-- **启动**：先绑定端口，xeapi 公钥和游客 token 在后台初始化。设备 ID、xeapi 公钥、游客 token 缓存在
-  `--data-dir`，下次启动直接复用，热启动即刻可用（首次冷启动期间的请求会等待初始化，最长 20 秒）。
+- **启动**：先绑定端口，设备 ID、xeapi 公钥和 neapi 配置在后台初始化（与上游 `generateConfig.js` 一致，不自动注册游客 token）。
+  设备 ID 和 xeapi 公钥缓存在 `--data-dir`，下次启动直接复用，热启动即刻可用（首次冷启动期间的请求会等待初始化，最长 20 秒）。
 - GET 响应缓存（2 分钟，对应上游的 apicache）做得更保守：只缓存白名单里读多写少的路由，缓存键包含全部参数和登录身份（`MUSIC_U`），
   带 `Set-Cookie` 或业务码不是 200 的响应一律不缓存。`--cache-ttl <秒>` 调整、`--no-cache` 关闭。没有 CORS 中间件、没有静态页面
   （只在本机回环地址给 App 用）。
-- 仍未移植：`linuxapi` 加密方式与出站 HTTP 代理；`neapi`、`checkToken`（web/android 反作弊）、`unblock` 解灰和随机国内 IP 已按上游实现。
+- 仍未移植：PAC 代理（`query.proxy` 包含 `pac` 的情况）。标准 HTTP(S) 代理（`query.proxy`）、`linuxapi` 加密、`neapi`、`checkToken`（web/android 反作弊）、`unblock` 解灰和随机国内 IP 已按上游实现。
 - `/login/qr/check` 在上游失败时表现为 404（上游 catch 里引用了作用域外变量，会抛 ReferenceError）。
 
 ## 风控与随机中国 IP
@@ -117,8 +117,8 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 - `randomCNIP=true`（query 参数）或 `--random-cn-ip`（服务器默认，对应上游环境变量 `ENABLE_RANDOM_CN_IP`）会把
   `X-Real-IP` / `X-Forwarded-For` 填成 `data/china_ip_ranges.txt`（取自 NeteaseCloudMusicApi）里的随机 IP。和上游的 `global.cnIp`
   一样，每次运行只生成一个并一直复用；`randomCNIP=false` 可对单次请求关闭；客户端地址是 `::1` 时同样会用它。国内网络不需要。
-- 网易云返回 `-460`（风控）且没有显式指定过 IP 时，会自动换一个随机中国 IP **重试一次**；仍然失败就在响应里多加一个
-  中文的 `neteasyHint` 字段，`code` / `msg` 保持原样不动。
+- 与上游一致，包括 `-460` 在内的响应都原样透传：不会自动重试，也不会额外添加 `neteasyHint` 字段；
+  `randomCNIP` 只影响上面的请求头填充。
 
 ## 生命周期（Android / 嵌入使用）
 

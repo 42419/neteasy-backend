@@ -19,10 +19,11 @@ pub fn sanitize_filename(filename: &str) -> String {
     if filename.is_empty() {
         return "unknown".into();
     }
+    // 对应 filename.replace(/\.[^.]+$/, '').replace(/\s/g, '').replace(/\./g, '_')：
+    // 只有最后一段点号后至少有一个非点字符时才剥掉；单独的 "." / "foo." 不剥。
     let no_ext = match filename.rfind('.') {
-        Some(i) if i > 0 => &filename[..i],
-        Some(_) => "",
-        None => filename,
+        Some(i) if i + 1 < filename.len() => &filename[..i],
+        _ => filename,
     };
     no_ext
         .chars()
@@ -34,10 +35,9 @@ pub fn sanitize_filename(filename: &str) -> String {
 pub fn file_md5(file: &UploadFile) -> String {
     if !file.md5.is_empty() {
         file.md5.clone()
-    } else if !file.data.is_empty() {
-        crypto::md5_hex(&file.data)
     } else {
-        String::new()
+        // Node Buffer.alloc(0) 也是 truthy，会直接 md5 空字节串
+        crypto::md5_hex(&file.data)
     }
 }
 
@@ -63,8 +63,18 @@ pub async fn upload_image(query: &Query, request: &Request) -> Result<Value, Ans
     if !result.is_object() {
         return Err(Answer::new(500, Value::Null, vec![]));
     }
-    let object_key = result["objectKey"].as_str().unwrap_or("undefined");
-    let token = result["token"].as_str();
+    let js_template_string = |v: &Value| -> String {
+        match v {
+            Value::String(s) => s.clone(),
+            Value::Null => "null".into(),
+            other => other.to_string(),
+        }
+    };
+    let object_key = match result.get("objectKey") {
+        Some(v) => js_template_string(v),
+        None => "undefined".into(),
+    };
+    let token = result.get("token").map(js_template_string);
     let doc_id = result.get("docId").cloned();
     let url =
         format!("https://nosup-hz1.127.net/yyimgs/{object_key}?offset=0&complete=true&version=1.0");

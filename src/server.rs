@@ -200,12 +200,17 @@ pub fn build_app_with(request: Request, cache_ttl: Duration) -> Router {
 }
 
 fn json_response(status: u16, body: &Value, cookies: &[String]) -> Response {
-    let mut res = Response::new(Body::from(body.to_string()));
+    // Express 的 `res.send(string)` 会原样输出字符串（不额外包 JSON 引号）；
+    // 空字符串即空响应体。对象/数组/数字等仍走 JSON 序列化。
+    let (bytes, content_type) = match body {
+        Value::String(s) if s.is_empty() => (String::new(), "application/json; charset=utf-8"),
+        Value::String(s) => (s.clone(), "text/html; charset=utf-8"),
+        other => (other.to_string(), "application/json; charset=utf-8"),
+    };
+    let mut res = Response::new(Body::from(bytes));
     *res.status_mut() = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    res.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json; charset=utf-8"),
-    );
+    res.headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
     for c in cookies {
         if let Ok(v) = HeaderValue::from_str(c) {
             res.headers_mut().append(header::SET_COOKIE, v);
@@ -390,6 +395,8 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
 
     // 对应上游的 Object.assign({}, req.query, req.body, { cookie })
     let mut params = indexmap::IndexMap::<String, String>::new();
+    let mut headers_obj = indexmap::IndexMap::<String, String>::new();
+    let mut raw_body = indexmap::IndexMap::<String, Value>::new();
     let mut files = indexmap::IndexMap::<String, crate::util::index::UploadFile>::new();
     for (k, v) in parse_pairs(&query_str) {
         params.insert(k, v);
@@ -407,9 +414,44 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
             params.insert(k, v);
         }
     } else if is_json {
-        if let Ok(Value::Object(m)) = serde_json::from_str::<Value>(&body_text) {
-            for (k, v) in m {
-                params.insert(k, js_string(&v));
+        if let Ok(mut parsed_body) = serde_json::from_str::<Value>(&body_text) {
+            crate::util::index::js_normalize_json(&mut parsed_body);
+            if let Value::Object(m) = parsed_body {
+                for (k, v) in m {
+                    raw_body.insert(k.clone(), v.clone());
+                    if k == "headers" {
+                        if let Value::Object(hm) = &v {
+                            for (hk, hv) in hm {
+                                let joined = match hv {
+                                    Value::String(s) => Some(s.clone()),
+                                    Value::Array(items) => Some(
+                                        items
+                                            .iter()
+                                            .map(|x| {
+                                                if x.is_null() {
+                                                    String::new()
+                                                } else {
+                                                    js_string(x)
+                                                }
+                                            })
+                                            .collect::<Vec<_>>()
+                                            .join(if hk.eq_ignore_ascii_case("cookie") {
+                                                "; "
+                                            } else {
+                                                ", "
+                                            }),
+                                    ),
+                                    Value::Number(_) | Value::Bool(_) => Some(js_string(hv)),
+                                    _ => None,
+                                };
+                                if let Some(val) = joined {
+                                    headers_obj.insert(hk.clone(), val);
+                                }
+                            }
+                        }
+                    }
+                    params.insert(k, js_string(&v));
+                }
             }
         }
     }
@@ -422,14 +464,19 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
     if !has_cookie(&cookie) {
         cookie = cookies_from_header;
     }
-    let no_cookie = params
-        .get("noCookie")
-        .map(|s| !s.is_empty())
-        .unwrap_or(false);
+    let no_cookie = match raw_body.get("noCookie") {
+        Some(Value::Null) | Some(Value::Bool(false)) => false,
+        Some(Value::Number(n)) if n.as_f64() == Some(0.0) => false,
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(_) => true,
+        None => params.get("noCookie").is_some_and(|s| !s.is_empty()),
+    };
     let query = Query {
         params,
         files,
         cookie,
+        headers: headers_obj,
+        raw_body,
         ip,
     };
 
@@ -474,10 +521,12 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
 }
 
 fn error_response(answer: Answer, no_cookie: bool) -> Response {
+    // 对应 server.js 的 `if (!body)`：只有 JS falsy 值才是空响应，空对象 {} 是合法的。
     let empty = match &answer.body {
         Value::Null => true,
+        Value::Bool(b) => !*b,
+        Value::Number(n) => n.as_f64().map(|v| v == 0.0).unwrap_or(false),
         Value::String(s) => s.is_empty(),
-        Value::Object(m) => m.is_empty(),
         _ => false,
     };
     if empty {
@@ -488,7 +537,13 @@ fn error_response(answer: Answer, no_cookie: bool) -> Response {
         );
     }
     let mut body = answer.body.clone();
-    if body.get("code").and_then(Value::as_i64) == Some(301) {
+    // 上游是 `body.code == '301'` 松等于（数字 301 或字符串 "301" 都命中）
+    let is_301 = match body.get("code") {
+        Some(Value::Number(n)) => n.as_f64() == Some(301.0),
+        Some(Value::String(s)) => s.trim() == "301",
+        _ => false,
+    };
+    if is_301 {
         body["msg"] = json!("需要登录");
     }
     let cookies: &[String] = if no_cookie { &[] } else { &answer.cookie };

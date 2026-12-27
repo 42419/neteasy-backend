@@ -11,70 +11,170 @@ fn strip_ws(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
+enum Outcome {
+    Value(Value),
+    BadRequest(String),
+}
+
+/// 模拟 CryptoJS.enc.Hex.parse：只取合法十六进制字符并两两成字节（奇数丢弃末尾）。
+fn lenient_hex(s: &str) -> Vec<u8> {
+    let digits: Vec<u8> = s
+        .bytes()
+        .filter(|b| b.is_ascii_hexdigit())
+        .map(|b| match b {
+            b'0'..=b'9' => b - b'0',
+            b'a'..=b'f' => b - b'a' + 10,
+            b'A'..=b'F' => b - b'A' + 10,
+            _ => 0,
+        })
+        .collect();
+    let mut out = Vec::with_capacity(digits.len() / 2);
+    for c in digits.chunks(2) {
+        if let [a, b] = c {
+            out.push((a << 4) | b);
+        }
+    }
+    out
+}
+
+fn lenient_base64(s: &str) -> Vec<u8> {
+    // Node Buffer.from(str, 'base64') 会忽略非 base64 字符并容错 padding
+    let normalized = s.replace('-', "+").replace('_', "/");
+    let cleaned: String = normalized
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
+        .collect();
+    let no_pad = cleaned.trim_end_matches('=');
+    STANDARD.decode(no_pad).unwrap_or_default()
+}
+
+
+/// 近似 V8 `JSON.parse`：至少保证空字符串时的错误文案和 Node 一致。
+fn js_json_parse(text: &str) -> Result<Value, String> {
+    if text.trim().is_empty() {
+        return Err("Unexpected end of JSON input".into());
+    }
+    serde_json::from_str::<Value>(text).map_err(|e| e.to_string())
+}
+
 pub async fn handle(query: Query, _request: &Request) -> AnswerResult {
-    let crypto = query.get("crypto").filter(|s| !s.is_empty()).unwrap_or("eapi");
+    let crypto = query.truthy("crypto").unwrap_or("eapi");
     let data = query
-        .get("data")
-        .filter(|s| !s.is_empty())
-        .or_else(|| query.get("hexString").filter(|s| !s.is_empty()))
+        .truthy("data")
+        .or_else(|| query.truthy("hexString"))
         .unwrap_or("");
     let is_req = query.get("isReq") != Some("false");
     if data.is_empty() {
-        return Ok(Answer::new(400, json!({ "code": 400, "message": "data is required" }), vec![]));
+        return Ok(Answer::new(
+            400,
+            json!({ "code": 400, "message": "data is required" }),
+            vec![],
+        ));
     }
-    let outcome: Result<Value, String> = (|| match crypto {
+    let outcome: Result<Outcome, String> = (|| match crypto {
         "eapi" => {
             let pure = strip_ws(data);
             if is_req {
-                eapi_req_decrypt(&pure).map_err(|e| e.to_string())
+                eapi_req_decrypt(&pure)
+                    .map(Outcome::Value)
+                    .map_err(|e| e.to_string())
             } else {
-                Ok(eapi_res_decrypt(&hex::decode(&pure).map_err(|e| e.to_string())?, false).unwrap_or(Value::Null))
+                // eapiResDecrypt 内部 catch 所有异常并返回 null，因此非法 hex 也是 200 + null
+                let bytes = lenient_hex(&pure);
+                Ok(Outcome::Value(eapi_res_decrypt(&bytes, false).unwrap_or(Value::Null)))
             }
         }
         "weapi" => {
             if is_req {
-                return Ok(json!({
-                    "error": "weapi 请求解密需要 RSA 私钥，暂不支持；仅支持 weapi 返回数据解密（e_r=true 时与 eapi 相同）"
-                }));
+                return Ok(Outcome::BadRequest(
+                    "weapi 请求解密需要 RSA 私钥，暂不支持；仅支持 weapi 返回数据解密（e_r=true 时与 eapi 相同）"
+                        .into(),
+                ));
             }
             let pure = strip_ws(data);
-            Ok(eapi_res_decrypt(&hex::decode(&pure).map_err(|e| e.to_string())?, false).unwrap_or(Value::Null))
+            let bytes = lenient_hex(&pure);
+            Ok(Outcome::Value(eapi_res_decrypt(&bytes, false).unwrap_or(Value::Null)))
         }
         "linuxapi" => {
             if is_req {
                 let pure = strip_ws(data);
-                let raw = hex::decode(&pure).map_err(|e| e.to_string())?;
-                let dec = aes_ecb_decrypt(LINUXAPI_KEY, &raw).map_err(|e| e.to_string())?;
-                let text = String::from_utf8(dec).map_err(|e| e.to_string())?;
-                serde_json::from_str::<Value>(&text).map_err(|e| e.to_string())
+                let raw = lenient_hex(&pure);
+                // CryptoJS 对非 16 字节倍数/非法密文不会抛异常，而是得到空文本；
+                // 随后 JSON.parse('') 抛 `Unexpected end of JSON input`。
+                let text = if raw.is_empty() || raw.len() % 16 != 0 {
+                    String::new()
+                } else {
+                    aes_ecb_decrypt(LINUXAPI_KEY, &raw)
+                        .ok()
+                        .map(|d| String::from_utf8_lossy(&d).into_owned())
+                        .unwrap_or_default()
+                };
+                Ok(Outcome::Value(
+                    js_json_parse(&text).map_err(|e| e.to_string())?,
+                ))
             } else {
-                serde_json::from_str::<Value>(data).map_err(|e| e.to_string())
+                Ok(Outcome::Value(
+                    js_json_parse(data).map_err(|e| e.to_string())?,
+                ))
             }
         }
         "xeapi" => {
             if is_req {
-                return Ok(json!({
-                    "error": "xeapi 请求解密涉及 X25519 ECDH 密钥交换，流程复杂，暂不支持；仅支持 xeapi 返回数据解密"
-                }));
+                return Ok(Outcome::BadRequest(
+                    "xeapi 请求解密涉及 X25519 ECDH 密钥交换，流程复杂，暂不支持；仅支持 xeapi 返回数据解密"
+                        .into(),
+                ));
             }
-            let raw = STANDARD.decode(strip_ws(data)).map_err(|e| e.to_string())?;
-            xeapi_res_decrypt(&raw).map_err(|e| e.to_string())
+            let raw = lenient_base64(&strip_ws(data));
+            Ok(Outcome::Value(
+                xeapi_res_decrypt(&raw).map_err(|e| e.to_string())?,
+            ))
         }
-        "api" => serde_json::from_str::<Value>(data).map_err(|e| e.to_string()),
-        other => Ok(json!({ "unknown": other })),
+        "api" => Ok(Outcome::Value(
+            js_json_parse(data).map_err(|e| e.to_string())?,
+        )),
+        other => Ok(Outcome::BadRequest(format!("未知加密方式: {other}"))),
     })();
     match outcome {
-        Ok(Value::Object(m)) if m.contains_key("error") => Ok(Answer::new(
+        Ok(Outcome::BadRequest(msg)) => Ok(Answer::new(
             400,
-            json!({ "code": 400, "message": m["error"].as_str().unwrap_or("") }),
+            json!({ "code": 400, "message": msg }),
             vec![],
         )),
-        Ok(Value::Object(m)) if m.contains_key("unknown") => Ok(Answer::new(
+        Ok(Outcome::Value(mut v)) => {
+            crate::util::index::js_normalize_json(&mut v);
+            Ok(Answer::new(200, json!({ "code": 200, "data": v }), vec![]))
+        }
+        Err(e) => Ok(Answer::new(
             400,
-            json!({ "code": 400, "message": format!("未知加密方式: {}", m["unknown"].as_str().unwrap_or("")) }),
+            json!({ "code": 400, "message": format!("解密失败: {e}") }),
             vec![],
         )),
-        Ok(v) => Ok(Answer::new(200, json!({ "code": 200, "data": v }), vec![])),
-        Err(e) => Ok(Answer::new(400, json!({ "code": 400, "message": format!("解密失败: {e}") }), vec![])),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn linuxapi_invalid_hex_matches_cryptojs_empty_plaintext_error() {
+        let request = Request::new(std::env::temp_dir().join("neteasy-decrypt-test"));
+        let mut query = Query::default();
+        query.params.insert("crypto".into(), "linuxapi".into());
+        query.params.insert("data".into(), "00".into());
+        let answer = handle(query, &request).await.expect("handler returns Answer");
+        assert_eq!(answer.status, 400);
+        assert_eq!(answer.body["message"], "解密失败: Unexpected end of JSON input");
+    }
+
+    #[tokio::test]
+    async fn unknown_crypto_message_matches_upstream() {
+        let request = Request::new(std::env::temp_dir().join("neteasy-decrypt-test"));
+        let mut query = Query::default();
+        query.params.insert("crypto".into(), "unknown".into());
+        query.params.insert("data".into(), "{}".into());
+        let answer = handle(query, &request).await.expect("handler returns Answer");
+        assert_eq!(answer.body["message"], "未知加密方式: unknown");
     }
 }

@@ -38,11 +38,22 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         .await?;
     if res2.body.get("code").and_then(Value::as_i64) != Some(200) {
         let detail = res2.body.clone();
-        let code = detail.get("code").cloned().filter(|v| !v.is_null()).unwrap_or(json!(500));
+        let truthy = |v: &Value| match v {
+            Value::Null => false,
+            Value::Bool(b) => *b,
+            Value::Number(n) => n.as_f64().map(|x| x != 0.0).unwrap_or(false),
+            Value::String(s) => !s.is_empty(),
+            _ => true,
+        };
+        let code = detail
+            .get("code")
+            .filter(|v| truthy(v))
+            .cloned()
+            .unwrap_or(json!(500));
         let msg = detail
             .get("msg")
+            .filter(|v| truthy(v))
             .cloned()
-            .filter(|v| !v.is_null())
             .unwrap_or(json!("上传云盘信息失败"));
         let status = if res2.status == 0 { 500 } else { res2.status };
         return Err(Answer::new(status, json!({ "code": code, "msg": msg, "detail": detail }), vec![]));

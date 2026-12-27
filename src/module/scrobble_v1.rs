@@ -85,8 +85,11 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     };
     let source_name = query.truthy("source").unwrap_or("list").to_string();
 
+    let header_cookie = query.header_cookie();
     let mut cookie_obj = if !query.cookie.is_empty() {
         query.cookie.clone()
+    } else if !header_cookie.is_empty() {
+        parse_cookie_str(&header_cookie)
     } else {
         let raw = std::env::var("NETEASE_COOKIE").unwrap_or_default();
         parse_cookie_str(&raw)

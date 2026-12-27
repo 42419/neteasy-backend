@@ -30,14 +30,20 @@ pub fn decode_uri_component(s: &str) -> String {
     percent_decode_str(s).decode_utf8_lossy().into_owned()
 }
 
-/// 对应 `toBoolean`
-pub fn to_boolean(v: &Value) -> bool {
+/// 对应 `toBoolean`：空字符串原样返回空字符串（在 JSON 里保留为 `""`），其余返回 bool。
+pub fn to_boolean_value(v: &Value) -> Value {
     match v {
-        Value::Bool(b) => *b,
-        Value::String(s) => s == "true" || s == "1",
-        Value::Number(n) => n.as_f64() == Some(1.0),
-        _ => false,
+        Value::Bool(b) => Value::Bool(*b),
+        Value::String(s) if s.is_empty() => Value::String(String::new()),
+        Value::String(s) => Value::Bool(s == "true" || s == "1"),
+        Value::Number(n) => Value::Bool(n.as_f64() == Some(1.0)),
+        _ => Value::Bool(false),
     }
+}
+
+/// 对应 `toBoolean`（只需要布尔结果的调用方）。
+pub fn to_boolean(v: &Value) -> bool {
+    matches!(to_boolean_value(v), Value::Bool(true))
 }
 
 /// 对应 `cookieToJson`：只按第一个 `=` 切分，值里的 `=` 原样保留。
@@ -83,6 +89,89 @@ pub fn generate_chain_id(cookie: &Cookie) -> String {
         .cloned()
         .unwrap_or_else(|| format!("unknown-{}", rand::thread_rng().gen_range(0..1_000_000)));
     format!("v1_{}_web_login_{}", device, now_ms())
+}
+
+/// JS `Number(str)` 的常用子集（供接口参数数字比较使用）。
+pub fn js_number_from_str(s: &str) -> f64 {
+    let t = s.trim();
+    if t.is_empty() {
+        return 0.0;
+    }
+    match t {
+        "Infinity" | "+Infinity" => return f64::INFINITY,
+        "-Infinity" => return f64::NEG_INFINITY,
+        _ => {}
+    }
+    if t.eq_ignore_ascii_case("nan") {
+        return f64::NAN;
+    }
+    if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        return u128::from_str_radix(hex, 16)
+            .map(|n| n as f64)
+            .unwrap_or(f64::NAN);
+    }
+    if let Some(bin) = t.strip_prefix("0b").or_else(|| t.strip_prefix("0B")) {
+        return u128::from_str_radix(bin, 2)
+            .map(|n| n as f64)
+            .unwrap_or(f64::NAN);
+    }
+    if let Some(oct) = t.strip_prefix("0o").or_else(|| t.strip_prefix("0O")) {
+        return u128::from_str_radix(oct, 8)
+            .map(|n| n as f64)
+            .unwrap_or(f64::NAN);
+    }
+    match t.parse::<f64>() {
+        Ok(n) if n.is_nan() => f64::NAN,
+        Ok(n) if n.is_finite() => n,
+        _ => f64::NAN,
+    }
+}
+
+/// JS `Number` 字符串松等于指定整数，例如 `"01" == 1`、`"1e0" == 1`。
+pub fn js_loose_eq_int(s: &str, n: f64) -> bool {
+    js_number_from_str(s) == n
+}
+
+/// 把 JSON 数字按 JS `JSON.parse`/`JSON.stringify` 的 IEEE-754 double 语义归一化：
+/// 超过 2^53 的大整数在 Node 里会被舍入成可表示的 double；整数值的 double 输出时也不带 `.0`。
+fn js_normalize_number(n: &mut serde_json::Number) {
+    if let Some(i) = n.as_i64() {
+        let f = i as f64;
+        if f >= i64::MIN as f64 && f < 9223372036854775808.0 {
+            *n = serde_json::Number::from(f as i64);
+        } else if let Some(fn_) = serde_json::Number::from_f64(f) {
+            *n = fn_;
+        }
+    } else if let Some(u) = n.as_u64() {
+        let f = u as f64;
+        if f < 9223372036854775808.0 {
+            *n = serde_json::Number::from(f as i64);
+        } else if let Some(fn_) = serde_json::Number::from_f64(f) {
+            *n = fn_;
+        }
+    } else if let Some(f) = n.as_f64() {
+        if f.is_finite() && f.fract() == 0.0 && f >= i64::MIN as f64 && f < 9223372036854775808.0 {
+            *n = serde_json::Number::from(f as i64);
+        }
+    }
+}
+
+/// 递归应用 [`js_normalize_number`]。
+pub fn js_normalize_json(v: &mut Value) {
+    match v {
+        Value::Number(n) => js_normalize_number(n),
+        Value::Array(a) => {
+            for x in a {
+                js_normalize_json(x);
+            }
+        }
+        Value::Object(m) => {
+            for x in m.values_mut() {
+                js_normalize_json(x);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// JS `parseInt(str)` 的常用子集：忽略前导空白，读取可选正负号和连续数字，失败返回 None。
@@ -215,8 +304,22 @@ pub struct Query {
     /// multipart/form-data 里的文件字段（上游 `req.files`）
     pub files: IndexMap<String, UploadFile>,
     pub cookie: Cookie,
+    /// JSON body 里的 `headers` 对象（上游 `query.headers`，仅对象形态会被保留）
+    pub headers: IndexMap<String, String>,
+    /// JSON body 的原始类型值（用于 batch 等需要保留嵌套对象/数字类型的模块）
+    pub raw_body: IndexMap<String, Value>,
     /// HTTP 客户端的对端地址（上游的 `req.ip`）
     pub ip: String,
+}
+
+pub fn js_value_truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().map(|x| x != 0.0 && !x.is_nan()).unwrap_or(true),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
 }
 
 impl Query {
@@ -224,18 +327,45 @@ impl Query {
         self.params.get(key).map(|s| s.as_str())
     }
 
-    /// 字符串参数的 JS 真值判断：存在且非空。
+    /// 对应 JS 里 `query.key` 的真值判断：JSON body 保留原生类型语义
+    ///（`false`、`0`、`""`、`null` 为假；对象/数组为真）。
     pub fn truthy(&self, key: &str) -> Option<&str> {
+        if let Some(v) = self.raw_body.get(key) {
+            if !js_value_truthy(v) {
+                return None;
+            }
+        }
         self.get(key).filter(|s| !s.is_empty())
     }
 
-    /// 把 `query.key` 当作 JSON 字符串值返回；对应 JS 里的 `undefined` 时返回 `None`。
+    /// 对应上游 `getCookieHeader(query.headers)`：不区分大小写找 cookie 头。
+    pub fn header_cookie(&self) -> String {
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("cookie"))
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default()
+    }
+
+    /// 对应 JS 里的 `query.key` 值；GET query 为字符串，JSON body 保留原始类型。
     pub fn val(&self, key: &str) -> Option<Value> {
+        if let Some(v) = self.raw_body.get(key) {
+            if v.is_null() {
+                return None;
+            }
+            return Some(v.clone());
+        }
         self.get(key).map(|s| Value::String(s.to_string()))
     }
 
     /// 对应 `query.key || default`
     pub fn or(&self, key: &str, default: Value) -> Value {
+        if let Some(v) = self.raw_body.get(key) {
+            if js_value_truthy(v) {
+                return v.clone();
+            }
+            return default;
+        }
         self.truthy(key)
             .map(|s| Value::String(s.to_string()))
             .unwrap_or(default)
@@ -366,5 +496,45 @@ mod tests {
         assert!(to_boolean(&Value::String("true".into())));
         assert!(to_boolean(&Value::String("1".into())));
         assert!(!to_boolean(&Value::String("false".into())));
+    }
+
+    #[test]
+    fn js_number_normalization_rounds_large_integers_and_integral_floats() {
+        let mut v = json!({
+            "small": 347230,
+            "big": 109951166108734873i64,
+            "float_int": 1.0,
+            "float": 1.5,
+            "nested": [109951166108734873i64],
+        });
+        js_normalize_json(&mut v);
+        assert_eq!(v["small"], json!(347230));
+        assert_eq!(v["big"], json!(109951166108734880i64));
+        assert_eq!(v["float_int"], json!(1));
+        assert_eq!(v["float"], json!(1.5));
+        assert_eq!(v["nested"][0], json!(109951166108734880i64));
+    }
+
+    #[test]
+    fn query_preserves_native_json_body_types_for_truthiness_and_values() {
+        let mut q = Query::default();
+        q.params.insert("false_val".into(), "false".into());
+        q.params.insert("zero".into(), "0".into());
+        q.params.insert("arr".into(), "[1]".into());
+        q.raw_body.insert("false_val".into(), json!(false));
+        q.raw_body.insert("zero".into(), json!(0));
+        q.raw_body.insert("arr".into(), json!([1]));
+        assert_eq!(q.truthy("false_val"), None);
+        assert_eq!(q.truthy("zero"), None);
+        assert_eq!(q.truthy("arr"), Some("[1]"));
+        assert_eq!(q.or("false_val", json!(7)), json!(7));
+        assert_eq!(q.or("zero", json!(7)), json!(7));
+        assert_eq!(q.or("arr", json!(7)), json!([1]));
+        assert_eq!(q.val("arr"), Some(json!([1])));
+        // GET/表单参数仍是字符串
+        assert_eq!(q.val("missing"), None);
+        let mut plain = Query::default();
+        plain.params.insert("id".into(), "123".into());
+        assert_eq!(plain.val("id"), Some(json!("123")));
     }
 }

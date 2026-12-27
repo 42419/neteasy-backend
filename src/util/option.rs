@@ -1,6 +1,6 @@
 //! 对应 NeteaseCloudMusicApi 的 `util/option.js`：单次请求的选项。
 
-use super::index::{Cookie, Query};
+use super::index::{cookie_to_json, has_cookie, Cookie, Query};
 use indexmap::IndexMap;
 use serde_json::Value;
 
@@ -24,6 +24,8 @@ pub struct Options {
     pub timeout_ms: u64,
     /// neapi 遇到 777/999 时是否已经刷新配置并重试过
     pub neapi_retried: bool,
+    /// 上游 `query.proxy`（HTTP(S) 代理地址；PAC 暂不支持）
+    pub proxy: String,
 }
 
 /// 对应 `createOption(query, crypto = '', checkToken = false)`
@@ -33,12 +35,23 @@ pub fn create_option(query: &Query, crypto: &str) -> Options {
 
 pub fn create_option_with(query: &Query, crypto: &str, endpoint_mode: &str) -> Options {
     let crypto = query.truthy("crypto").unwrap_or(crypto).to_string();
-    let cookie = if !query.cookie.is_empty() {
+    let header_cookie = query.header_cookie();
+    let cookie = if has_cookie(&query.cookie) {
         query.cookie.clone()
+    } else if !header_cookie.is_empty() {
+        cookie_to_json(&header_cookie)
     } else {
         std::env::var("NETEASE_COOKIE")
-            .map(|c| super::index::cookie_to_json(&c))
+            .map(|c| cookie_to_json(&c))
             .unwrap_or_default()
+    };
+    // 对应上游 option.js 的 ENABLE_RANDOM_CN_IP 判定：
+    // 环境变量开启时只有显式 "false"/false 关闭；否则只有显式 "true"/true 开启。
+    let env_random = std::env::var("ENABLE_RANDOM_CN_IP").as_deref() == Ok("true");
+    let random_cn_ip = if env_random {
+        query.get("randomCNIP") != Some("false")
+    } else {
+        matches!(query.get("randomCNIP"), Some("true"))
     };
     Options {
         crypto,
@@ -46,12 +59,7 @@ pub fn create_option_with(query: &Query, crypto: &str, endpoint_mode: &str) -> O
         ua: query.get("ua").unwrap_or("").to_string(),
         real_ip: query.get("realIP").unwrap_or("").to_string(),
         ip: query.ip.clone(),
-        // 对应上游的 randomCNIP：query 里写 true/1 开启，false 关闭，不写则沿用服务器默认
-        random_cn_ip: query.get("randomCNIP").and_then(|v| match v {
-            "true" | "1" => Some(true),
-            "false" | "0" => Some(false),
-            _ => None,
-        }),
+        random_cn_ip: Some(random_cn_ip),
         e_r: query.truthy("e_r").map(|s| Value::String(s.to_string())),
         domain: query.get("domain").unwrap_or("").to_string(),
         anticheat: query
@@ -60,11 +68,12 @@ pub fn create_option_with(query: &Query, crypto: &str, endpoint_mode: &str) -> O
             .unwrap_or(endpoint_mode)
             .to_string(),
         check_token: query.get("checkToken").unwrap_or("").to_string(),
-        headers: IndexMap::new(),
+        headers: query.headers.clone(),
         timeout_ms: query
             .get("timeout")
             .and_then(|t| t.parse().ok())
             .unwrap_or(0),
         neapi_retried: false,
+        proxy: query.get("proxy").unwrap_or("").to_string(),
     }
 }

@@ -9,15 +9,22 @@ fn qr_data_url(text: &str) -> String {
     let Ok(code) = qrcode::QrCode::new(text.as_bytes()) else { return String::new() };
     let w = code.width();
     let colors = code.to_colors();
-    let (scale, margin) = (8usize, 4usize);
+    // node-qrcode 默认值：scale=4、margin=4 模块、RGBA PNG
+    let (scale, margin) = (4usize, 4usize);
     let size = (w + 2 * margin) * scale;
-    let mut pix = vec![255u8; size * size];
+    let mut pix = vec![255u8; size * size * 4];
     for y in 0..w {
         for x in 0..w {
             if colors[y * w + x] == qrcode::Color::Dark {
                 for dy in 0..scale {
                     for dx in 0..scale {
-                        pix[((y + margin) * scale + dy) * size + (x + margin) * scale + dx] = 0;
+                        let px = (x + margin) * scale + dx;
+                        let py = (y + margin) * scale + dy;
+                        let idx = (py * size + px) * 4;
+                        pix[idx] = 0;
+                        pix[idx + 1] = 0;
+                        pix[idx + 2] = 0;
+                        pix[idx + 3] = 255;
                     }
                 }
             }
@@ -26,7 +33,7 @@ fn qr_data_url(text: &str) -> String {
     let mut buf = Vec::new();
     {
         let mut enc = png::Encoder::new(&mut buf, size as u32, size as u32);
-        enc.set_color(png::ColorType::Grayscale);
+        enc.set_color(png::ColorType::Rgba);
         enc.set_depth(png::BitDepth::Eight);
         let Ok(mut writer) = enc.write_header() else { return String::new() };
         if writer.write_image_data(&pix).is_err() {

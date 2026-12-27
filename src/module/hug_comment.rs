@@ -6,7 +6,8 @@ use crate::util::request::{AnswerResult, Request};
 use serde_json::json;
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let ty = query.get("type").unwrap_or("0");
+    // query.type || 0：空串/缺失都走 "0"
+    let ty = query.truthy("type").unwrap_or("0");
     let rtype = resource_type(ty).unwrap_or("undefined");
     let thread_id = format!("{rtype}{}", query.js("sid"));
     let data = obj(json!({

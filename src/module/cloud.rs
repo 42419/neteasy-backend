@@ -1,5 +1,5 @@
 //! `/cloud`：上传音乐到云盘（对应 `module/cloud.js`）。
-use crate::util::index::{js_string, to_boolean, Query};
+use crate::util::index::{js_string, Query};
 use crate::util::option::create_option;
 use crate::util::request::{Answer, AnswerResult, Request};
 use crate::util::upload::{file_md5, file_extension, sanitize_filename, upload_song};
@@ -117,7 +117,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         ));
     }
 
-    if res.body.get("needUpload").map(to_boolean).unwrap_or(false) {
+    if res.body.get("needUpload").map(ncbl_truthy).unwrap_or(false) {
         log::info!("需要上传，开始上传流程...");
         let upload_info = upload_song(&query, request).await?;
         if let Some(v) = upload_info.body.pointer("/result/resourceId") {
@@ -158,15 +158,15 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         let code = res2
             .body
             .get("code")
-            .and_then(Value::as_i64)
-            .filter(|c| *c != 0)
-            .unwrap_or(500);
+            .filter(|v| ncbl_truthy(v))
+            .cloned()
+            .unwrap_or_else(|| json!(500));
         let msg = res2
             .body
             .get("msg")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-            .unwrap_or("上传云盘信息失败");
+            .filter(|v| ncbl_truthy(v))
+            .cloned()
+            .unwrap_or_else(|| json!("上传云盘信息失败"));
         return Err(Answer::new(
             if res2.status == 0 { 500 } else { res2.status },
             json!({ "code": code, "msg": msg, "detail": res2.body }),

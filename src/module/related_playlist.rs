@@ -20,29 +20,45 @@ fn take_until(s: &str, start: usize, pat: &str) -> Option<(String, usize)> {
 fn parse_playlists(html: &str) -> Vec<Value> {
     let mut out = Vec::new();
     let mut pos = 0usize;
-    while let Some(block_rel) = html[pos..].find("<div class=\"cver u-cover u-cover-3\">") {
+    'outer: while let Some(block_rel) =
+        html[pos..].find("<div class=\"cver u-cover u-cover-3\">")
+    {
         let block = pos + block_rel;
         let mut cur = block;
         let Some(img_rel) = html[cur..].find("<img src=\"") else { pos = block + 1; continue; };
         cur += img_rel + "<img src=\"".len();
         let Some((cover, next)) = take_until(html, cur, "\"") else { pos = block + 1; continue; };
-        cur = next;
+        if cover.is_empty() || !html[next..].starts_with('>') {
+            pos = block + 1;
+            continue;
+        }
+        cur = next + 1;
         let Some(a_rel) = html[cur..].find("<a class=\"sname f-fs1 s-fc0\" href=\"") else { pos = block + 1; continue; };
         cur += a_rel + "<a class=\"sname f-fs1 s-fc0\" href=\"".len();
         let Some((link, next)) = take_until(html, cur, "\"") else { pos = block + 1; continue; };
+        if link.is_empty() { pos = block + 1; continue; }
         cur = next;
         let Some(tag_end_rel) = html[cur..].find('>') else { pos = block + 1; continue; };
         cur += tag_end_rel + 1;
         let Some((name, next)) = take_until(html, cur, "<") else { pos = block + 1; continue; };
-        cur = next;
+        if name.is_empty() || !html[next..].starts_with("/a>") {
+            pos = block + 1;
+            continue;
+        }
+        cur = next + "/a>".len();
         let Some(nm_rel) = html[cur..].find("<a class=\"nm nm f-thide s-fc3\" href=\"") else { pos = block + 1; continue; };
         cur += nm_rel + "<a class=\"nm nm f-thide s-fc3\" href=\"".len();
         let Some((user_link, next)) = take_until(html, cur, "\"") else { pos = block + 1; continue; };
+        if user_link.is_empty() { pos = block + 1; continue; }
         cur = next;
         let Some(tag_end_rel) = html[cur..].find('>') else { pos = block + 1; continue; };
         cur += tag_end_rel + 1;
         let Some((nickname, next)) = take_until(html, cur, "<") else { pos = block + 1; continue; };
-        cur = next;
+        if nickname.is_empty() || !html[next..].starts_with("/a>") {
+            pos = block + 1;
+            continue;
+        }
+        cur = next + "/a>".len();
         out.push(json!({
             "creator": {
                 "userId": slice_from(&user_link, "/user/home?id=".len()),
@@ -53,6 +69,7 @@ fn parse_playlists(html: &str) -> Vec<Value> {
             "id": slice_from(&link, "/playlist?id=".len()),
         }));
         pos = cur;
+        continue 'outer;
     }
     out
 }
@@ -62,6 +79,10 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let res = request
         .http()
         .get(&url)
+        .header("Accept", "application/json, text/plain, */*")
+        // 上游此处直接调用 Axios；Axios 在 Node 中默认带 `axios/<version>` UA，
+        // music.163.com 会据此 302 到移动页（无 cver 卡片），最终 playlists 为空。
+        .header("User-Agent", "axios/1.23.0")
         .send()
         .await
         .map_err(|_| Answer::new(404, Value::Null, vec![]))?;

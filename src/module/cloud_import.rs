@@ -28,14 +28,16 @@ pub async fn handle(mut query: Query, request: &Request) -> AnswerResult {
     let res = request
         .request("/api/cloud/upload/check/v2", check_data, create_option(&query, ""))
         .await?;
-    let song_id = res
+    // res.body.data[0].songId：data 或 data[0] 缺失/null 时 JS 会抛 TypeError → 404。
+    let first = res
         .body
         .get("data")
         .and_then(Value::as_array)
-        .and_then(|a| a.first())
-        .and_then(|v| v.get("songId"))
-        .cloned()
-        .unwrap_or(Value::Null);
+        .and_then(|a| a.first());
+    let song_id = match first {
+        None | Some(Value::Null) => return Err(crate::util::request::Answer::new(500, Value::Null, vec![])),
+        Some(v) => v.get("songId").cloned().unwrap_or(Value::Null),
+    };
     let import_song = crate::util::index::strip_null(json!({
         "songId": song_id,
         "bitrate": query.val("bitrate"),

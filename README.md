@@ -20,7 +20,7 @@ unusable. Replaces the embedded `nodejs-mobile` backend (no JS runtime, no modul
 | `util/xeapiKey.js`     | `src/util/xeapi_key.rs`   | xeapi public key + session state                      |
 | `module/*.js`          | `src/module/*.rs`         | one file per endpoint; `song_url_v1` -> `/song/url/v1`|
 | `server.js`            | `src/server.rs`           | HTTP routing, query/cookie handling, Set-Cookie       |
-| `generateConfig.js`    | `src/generate_config.rs`  | anonymous token + xeapi key bootstrap                 |
+| `generateConfig.js`    | `src/generate_config.rs`  | device id / xeapi key / neapi config bootstrap        |
 
 Tracked upstream version: NeteaseCloudMusicApi 4.42.1 (`9140952`).
 
@@ -93,14 +93,15 @@ The remaining 200 routes (login, cloud, messages, musician, DJ, listen-together,
 
 ## Deviations from upstream
 
-- **Startup**: the server binds the port first; xeapi public key / guest token are bootstrapped in the
-  background. Device id, xeapi key and guest token are cached in `--data-dir` and reused on the next start,
-  so a warm start is ready immediately (requests during a cold first-run bootstrap wait, bounded to 20 s).
+- **Startup**: the server binds the port first; device id, xeapi public key and neapi config are bootstrapped in
+  the background (like upstream `generateConfig.js`, without registering an anonymous token). Device id and xeapi
+  key are cached in `--data-dir` and reused on the next start, so a warm start is ready immediately (requests during
+  a cold first-run bootstrap wait, bounded to 20 s).
 - GET response cache (2 minutes, like upstream's apicache) is more conservative: only an allowlist of read-mostly routes
   is cached, the key includes all params and the login identity (`MUSIC_U`), and responses with `Set-Cookie` or a non-200
   business code are never cached. `--cache-ttl <secs>` / `--no-cache` to change or disable. No CORS middleware, no static
   pages (loopback-only server for the app).
-- Still not ported: `linuxapi` crypto and outbound HTTP proxies. `neapi`, `checkToken` (web/android anti-cheat), `unblock` and random Chinese IPs are implemented following upstream.
+- Still not ported: PAC proxies (`query.proxy` values containing `pac`). Standard HTTP(S) proxies via `query.proxy`, `linuxapi` crypto, `neapi`, `checkToken` (web/android anti-cheat), `unblock` and random Chinese IPs are implemented following upstream.
 - `/login/qr/check` on upstream failure surfaces as 404 (upstream's catch block throws a ReferenceError).
 
 ## Risk control and random Chinese IP
@@ -109,9 +110,8 @@ The remaining 200 routes (login, cloud, messages, musician, DJ, listen-together,
   `X-Real-IP` / `X-Forwarded-For` with a random IP from `data/china_ip_ranges.txt` (taken from NeteaseCloudMusicApi). One IP is
   generated per run and reused, like upstream's `global.cnIp`. `randomCNIP=false` turns it off for one request.
   A client address of `::1` also uses it. Not needed on a China network.
-- When NetEase answers `-460` (risk control) and no IP was chosen explicitly, the request is retried **once** with a
-  random Chinese IP. If it still fails the response gets an extra `neteasyHint` field (Chinese text); `code` / `msg` are
-  left untouched.
+- Like upstream, responses (including `-460`) are passed through as-is: there is no automatic retry and no extra
+  `neteasyHint` field. `randomCNIP` only has the header-filling effect described above.
 
 ## Lifecycle (Android / embedding)
 
