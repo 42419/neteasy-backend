@@ -3,34 +3,33 @@ name: temp-sync-fix
 on:
   push:
     branches: [feat/port-remaining-apis]
-    paths:
-      - '.github/workflows/temp-sync-fix.yml'
 
 permissions:
   contents: write
 
 jobs:
   sync:
+    if: contains(github.event.head_commit.message, '临时同步工作流')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: feat/port-remaining-apis
           fetch-depth: 0
-      - name: Sync files from artifact
+      - name: Apply verified update bundle
         run: |
           set -euo pipefail
-          curl -fsSL "https://aka.doubaocdn.com/s/NXF5UbSj2U" -o /tmp/neteasy-parity-fix.tar.gz
-          tar -xzf /tmp/neteasy-parity-fix.tar.gz -C .
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          curl -fsSL "https://aka.doubaocdn.com/s/NXF5UbSj2U" -o /tmp/neteasy_parity_fix.tar.gz
+          echo "819f9649df320f7deeeabb7b8147d3ad407a0a970b6a04e9477a38824de4e3f5  /tmp/neteasy_parity_fix.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/neteasy_parity_fix.tar.gz -C .
+          git checkout -- .github/workflows
           git add -A
-          if git diff --cached --quiet; then
-            echo "no changes"
-            exit 0
-          fi
-          git commit -m "fix(modules): 对齐上游请求响应与模块逻辑的差异" -m "  - 请求层移除上游不存在的 -460 自动重试、neteasyHint 与游客 token 注入，补齐 linuxapi、x-aeapi 响应解密、标准 HTTP(S) 代理、JSON headers/raw body 透传、axios 非 2xx 错误映射与 JS 数字语义
-  - 修复 decrypt/eapi_decrypt、ad_get、ad_listening_rights_gain、cloud、上传、头像/封面、验证码二维码、歌单解析、weblog 等模块与 NeteaseCloudMusicApi 的分支或字段差异
-  - Query 与 JSON body 保留原生类型真值判定，修正 noCookie、batch 嵌套参数以及相关歌单的 Axios 默认 UA 行为
-  - 补充回归测试，同步修正中英文 README 的启动初始化、代理与风控说明"
-          git push origin HEAD:feat/port-remaining-apis
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -F - <<'MSG'
+          fix(modules): 对齐上游请求响应与模块逻辑的差异
+
+            - 请求层移除上游不存在的 -460 自动重试、neteasyHint 与游客 token 注入，补齐 linuxapi、x-aeapi 响应解密、标准 HTTP(S) 代理、JSON headers/raw body 透传、axios 非 2xx 错误映射与 JS 数字语义
+            - 修复 decrypt/eapi_decrypt、ad_get、ad_listening_rights_gain、cloud、上传、头像/封面、验证码二维码、歌单解析、weblog 等模块与 NeteaseCloudMusicApi 的分支或字段差异
+            - Query 与 JSON body 保留原生类型真值判定，修正 noCookie、batch 嵌套参数以及相关歌单的 Axios 默认 UA 行为
+            - 补充回归测试，同步修正中英文 README 的启动初始化、代理与风控说明
+          MSG
+          git push origin HEAD:refs/heads/feat/port-remaining-apis
