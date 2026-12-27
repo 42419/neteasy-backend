@@ -28,16 +28,27 @@ fn format_locale_datetime(tm: &libc::tm, zh: bool) -> String {
     }
 }
 
+fn local_time(secs: libc::time_t) -> libc::tm {
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    #[cfg(unix)]
+    unsafe {
+        // SAFETY: `secs` 与输出 `tm` 都是有效的栈上指针，localtime_r 只写入 `tm`。
+        libc::localtime_r(&secs, &mut tm);
+    }
+    #[cfg(windows)]
+    unsafe {
+        // SAFETY: Windows 的 localtime_s 参数顺序是 (输出 tm, 输入时间戳)。
+        libc::localtime_s(&mut tm, &secs);
+    }
+    tm
+}
+
 fn default_playlist_name() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as libc::time_t)
         .unwrap_or(0);
-    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    // SAFETY: `secs` 与输出 `tm` 都是有效的栈上指针，localtime_r 只写入 `tm`。
-    unsafe {
-        libc::localtime_r(&secs, &mut tm);
-    }
+    let tm = local_time(secs);
     let locale = std::env::var("LC_ALL")
         .ok()
         .filter(|v| !v.is_empty())
