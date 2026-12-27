@@ -44,6 +44,7 @@ log = "0.4"
 regex = "1.13.2"
 ruzstd = "0.9.1"
 lofty = "0.26.0"
+libc = "0.2"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

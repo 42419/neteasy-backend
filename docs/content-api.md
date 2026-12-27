@@ -16,13 +16,13 @@
 - **游客联网抽检**：在能访问网易云服务器的环境中，对约 50 个只读路由以游客身份调用，以下接口返回业务 `code: 200`（抽查通过）：
   `/album/newest`、`/album/new`、`/album/list`、`/album/list/style`、`/artist/album`、`/artist/list`、`/artist/songs`、`/artist/detail/dynamic`、`/artist/fans`、`/artist/follow/count`、`/artist/mv`、`/artists`、`/comment/hot`、`/comment/playlist`、`/comment/dj`、`/comment/mv`、`/comment/video`、`/comment/default/text`、`/comment/hotwall/square/info`、`/mv/all`、`/mv/first`、`/mv/exclusive/rcmd`、`/mv/detail/info`、`/personalized/mv`、`/personalized/privatecontent`、`/personalized/privatecontent/list`、`/playlist/category/list`、`/playlist/detail/dynamic`、`/playlist/detail/rcmd/get`、`/playlist/highquality/tags`、`/song/url`、`/song/download/url`、`/song/music/detail`、`/song/simi/get`、`/song/copyright/rcmd`、`/song/url/ncmget`、`/search/suggest/pc`、`/search/hot/ids`、`/style/album`、`/top/album`、`/toplist/detail`、`/toplist/detail/v2`、`/related/allvideo`。
   `/song/url/v1/302` 的第一次下载地址请求在游客下无 URL，回退到 `/song/enhance/player/url/v1` 时触发 `-460` 风控，未能完成真实 302 的联网验证（302/回退逻辑有单元测试覆盖）。
+- **游客 token 复核**：调用 `/register/anonimous` 获取 `MUSIC_A` 后重新对照 124 个只读路由，全部通过（广告、推荐、电台等随机内容差异除外）；其中 35 个原本无 token 返回 `301` 的接口在游客 token 下进入业务响应（`200` 或与上游一致的业务错误码），`/event`、`/music/first/listen/info` 也从 `301` 变为 `200`。`/user/cloud`、`/msg/forwards`、`/msg/notices`、`/musician/tasks*`、`/sati/resource/sub/list`、`/user/follow/mixed` 以及 `/yunbei/today`、`/listen/data/*` 等仍受真实登录限制；`/song/url/v1/302` 带游客 token 仍返回 `-460`。
 - **写接口**：按约定只做了结构化测试，没有用任何账号联网调用。
 
 ## 已知限制 / 与上游的差异
 
 - `/comment/add`、`/comment/reply`、`/comment`（`t=1/2`）按上游源码移植为 xeapi + checkToken v3，web/android 反作弊 token 已按上游实现；未联网验证写操作。
 - `/song/url/match`（解灰）与 `/playlist/cover/update`（图片上传）已在后续批次中完成移植。
-- `/playlist/import/name/task/create` 未传 `playlistName` 时，上游会用 `new Date().toLocaleString()` 生成默认名；Rust 版简化成固定前缀 `导入音乐`（无日期部分），其余字段一致。
 - CI 与对照脚本直接以 MFC-Creations/NeteaseCloudMusicApi 4.42.1 为参照；`known differences` 里只剩有意保留的 `register_xeapikey` 差异说明。
 - PAC 代理（`query.proxy` 含 `pac`）尚未移植；标准 HTTP(S) 代理已支持。
 - `/decrypt` 等接口遇到非法 JSON 时，HTTP 状态码和 `解密失败: ...` 前缀与上游一致，但底层 serde_json 错误文案可能与 Node V8 的 `error.message` 字面不同。
