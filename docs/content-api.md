@@ -24,6 +24,8 @@
 - `/song/url/match`（解灰）与 `/playlist/cover/update`（图片上传）已在后续批次中完成移植。
 - `/playlist/import/name/task/create` 未传 `playlistName` 时，上游会用 `new Date().toLocaleString()` 生成默认名；Rust 版简化成固定前缀 `导入音乐`（无日期部分），其余字段一致。
 - CI 与对照脚本直接以 MFC-Creations/NeteaseCloudMusicApi 4.42.1 为参照；`known differences` 里只剩有意保留的 `register_xeapikey` 差异说明。
+- PAC 代理（`query.proxy` 含 `pac`）尚未移植；标准 HTTP(S) 代理已支持。
+- `/decrypt` 等接口遇到非法 JSON 时，HTTP 状态码和 `解密失败: ...` 前缀与上游一致，但底层 serde_json 错误文案可能与 Node V8 的 `error.message` 字面不同。
 - 新路由暂未加入 `server.rs` 的 GET 响应缓存白名单（`CACHEABLE_ROUTES`），是否需要缓存后续按调用频率再定。
 
 ## 本批接口清单（116 个）

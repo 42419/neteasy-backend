@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-[neteasy](https://github.com/42419/neteasy) Android 应用所用接口的 Rust 移植版，上游为
+[neteasy_flutter](https://github.com/42419/neteasy_flutter) 所用接口的 Rust 移植版，上游为
 [NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi)（下称 NeteaseCloudMusicApi）。
 对外仍然是同一套 HTTP 接口，所以 App 里的 `ApiClient` 无需改动；JNI 入口按 `port = 0` 启动，
 由系统分配空闲端口并回传——固定端口只要被别的进程占住（旧版残留、并存的另一个安装包、别的应用），
@@ -79,7 +79,7 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 详见 [docs/home-api.md](docs/home-api.md)。
 
 「我的」页用到的接口（个人信息、会员、最近播放、网盘、云贝、听歌数据、收藏等，共 62 个只读路由）：已移植，请求由测试核对，
-并用游客身份联网检查、和上游在同一台机器上对比过。会改动账号状态的接口（签到、领取、关注、改资料、新建/导入歌单）有意没有移植。
+并用游客身份联网检查、和上游在同一台机器上对比过。会改动账号状态的接口（签到、领取、关注、改资料、新建/导入歌单等）已在后续 200 个接口批次中按上游源码一并补齐。
 详见 [docs/profile-api.md](docs/profile-api.md)。
 
 播放和搜索用到的接口：`scrobble`（听歌打点，和上游一样分 startplay + play 两步上报）和搜索一套（`cloudsearch`、
@@ -88,7 +88,7 @@ App 实际调用的接口（取自 `ApiClient` 的用法），以及上游使用
 
 「关注」页用到的接口（`event` 动态流、`user/event`、`user/follow/mixed`、`comment/event`、`event/search`、热门话题），
 以及这个页面自己的两个操作 `follow`（关注 / 取关）和 `resource/like`（点赞）：已移植，请求由测试核对，动态条目的结构用公开用户联网检查过。
-动态的转发、删除、改隐私和分享有意没有移植。详见 [docs/follow-api.md](docs/follow-api.md)。
+动态的转发、删除、改隐私和分享（`event_forward`、`event_del`、`event_privacy`、`share_resource`）也已在后续 200 个接口批次中补齐。详见 [docs/follow-api.md](docs/follow-api.md)。
 
 播放页相关的接口（`song/red/count`、`song/chorus`、`song/creators`、`playlist/tracks`、`song/wiki/summary`、`music/first/listen/info`、
 `simi/song`、`simi/playlist`、`comment/music`、`artist/detail`、`artist/sub`、`mv/detail`、`mv/url`、`song/download/url/v1`、`comment/info/list`）：

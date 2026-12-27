@@ -3,7 +3,7 @@
 English | [简体中文](README.zh-CN.md)
 
 Rust port of the [NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi)
-endpoints used by the [neteasy](https://github.com/42419/neteasy) Android app.
+endpoints used by the [neteasy_flutter](https://github.com/42419/neteasy_flutter) app.
 Exposes the same HTTP interface so the app's `ApiClient` keeps working; the JNI entry point binds
 an OS-assigned free port (`port = 0`) and returns it — with a fixed port, anything already holding it
 (a leftover instance, another installed build, an unrelated app) makes the bind fail and the app
@@ -68,8 +68,8 @@ response shapes were checked live as a guest. See [docs/home-api.md](docs/home-a
 
 Profile page endpoints (user info, VIP, recent play, cloud, yunbei, listen data, collections; 62 read-only routes):
 ported, request verified in tests, checked live as a guest and compared with upstream on the same runner. State-changing
-routes (sign-in, claiming, follow, edit profile, playlist create/import) are intentionally not ported. See
-[docs/profile-api.md](docs/profile-api.md).
+routes (sign-in, claiming, follow, edit profile, playlist create/import, etc.) were also ported from upstream
+source in the subsequent 200-route batch. See [docs/profile-api.md](docs/profile-api.md).
 
 Playback and search endpoints: `scrobble` (listening report, sent as startplay + play like upstream) and the search set
 (`cloudsearch`, `search/default`, `search/hot/detail`, `search/multimatch`, `search/suggest/mobile`, `search/song/list/page`, `search/lyric`): ported; request verified in tests, response
@@ -77,7 +77,8 @@ structure and parity with upstream checked live as a guest. See [docs/search-scr
 
 Follow page endpoints (`event` feed, `user/event`, `user/follow/mixed`, `comment/event`, `event/search`, hot topics) plus the page's
 own actions `follow` and `resource/like`: ported; request verified in tests, feed item structure checked live with a public user.
-Forwarding, deleting, privacy and sharing of events are intentionally not ported. See [docs/follow-api.md](docs/follow-api.md).
+Forwarding, deleting, privacy and sharing of events (`event_forward`, `event_del`, `event_privacy`, `share_resource`)
+were also ported in the subsequent 200-route batch. See [docs/follow-api.md](docs/follow-api.md).
 
 Playback page endpoints (`song/red/count`, `song/chorus`, `song/creators`, `playlist/tracks`, `song/wiki/summary`, `music/first/listen/info`,
 `simi/song`, `simi/playlist`, `comment/music`, `artist/detail`, `artist/sub`, `mv/detail`, `mv/url`, `song/download/url/v1`, `comment/info/list`):
