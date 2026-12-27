@@ -50,7 +50,9 @@
 | 文件 | 目标 | 使用方式 |
 | --- | --- | --- |
 | `neteasy-backend-x86_64-pc-windows-msvc.zip` | Windows x64 便携版 | 解压后运行 `neteasy-backend.exe` |
+| `neteasy-backend-aarch64-pc-windows-msvc.zip` | Windows ARM64 便携版 | 解压后运行 `neteasy-backend.exe` |
 | `neteasy-backend-x86_64-unknown-linux-gnu.tar.gz` | Linux x86_64 便携版（glibc） | 解压后运行 `./neteasy-backend` |
+| `neteasy-backend-aarch64-unknown-linux-gnu.tar.gz` | Linux ARM64 便携版（glibc） | 解压后运行 `./neteasy-backend` |
 | `libneteasy_backend-<abi>.so` | Android JNI 动态库 | 见 [docs/android-integration.md](docs/android-integration.md) |
 
 Release 正文由 [CHANGELOG.md](./CHANGELOG.md) 与构建产物自动生成，会列出每个文件的平台说明和 SHA-256。
@@ -162,7 +164,7 @@ CI 工作流：
 - `upstream-check.yml`（每周）：用最新上游 `crypto.js` 重新生成向量并运行加密测试。
 - `compare.yml`：在同一 runner 上与上游 NeteaseCloudMusicApi 做联网 A/B 对照。
 - `smoke.yml`（手动）：对真实网易云服务器运行接口抽检并以 annotation 输出结果。
-- `release.yml`：推送 `v*` 标签或手动触发后构建 Android 三个 `.so`、Windows x64 与 Linux x86_64 便携包，生成 `SHA256SUMS`，并从 `CHANGELOG.md` 提取版本说明、生成发布文件表后上传到 GitHub Release。
+- `release.yml`：推送 `v*` 标签或手动触发后构建 Android 三个 `.so`、Windows x64 / ARM64 与 Linux x86_64 / ARM64 便携包，生成 `SHA256SUMS`，并从 `CHANGELOG.md` 提取版本说明、生成发布文件表后上传到 GitHub Release。
 
 ## 与上游的差异与注意事项
 
@@ -179,7 +181,7 @@ CI 工作流：
 
 ## 更新日志与发布
 
-版本变更记录在 [CHANGELOG.md](./CHANGELOG.md)。准备发布时，在 `CHANGELOG.md` 中把对应版本整理为 `## [x.y.z] - YYYY-MM-DD` 章节，然后在 `main` 对应提交打 `vX.Y.Z` 标签并推送。`release.yml` 会构建 Windows x64 便携包、Linux x86_64 便携包和 Android 三个 ABI 的 `.so`，生成 `SHA256SUMS`，并读取该版本章节自动生成包含文件说明与 SHA-256 的 Release 说明。
+版本变更记录在 [CHANGELOG.md](./CHANGELOG.md)。准备发布时，在 `CHANGELOG.md` 中把对应版本整理为 `## [x.y.z] - YYYY-MM-DD` 章节，然后在 `main` 对应提交打 `vX.Y.Z` 标签并推送。`release.yml` 会构建 Windows x64 / ARM64 便携包、Linux x86_64 / ARM64 便携包和 Android 三个 ABI 的 `.so`，生成 `SHA256SUMS`，并读取该版本章节自动生成包含文件说明与 SHA-256 的 Release 说明。
 
 ## 许可证与致谢
 

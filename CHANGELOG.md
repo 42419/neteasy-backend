@@ -8,7 +8,7 @@
 
 ### 新增
 
-- Release 工作流新增 Windows x64 与 Linux x86_64 便携版构建产物。
+- Release 工作流新增 Windows x64 / ARM64 与 Linux x86_64 / ARM64 便携版构建产物。
 - Release 说明自动根据本文件与发布产物生成，附带每个文件的平台说明与 SHA-256 表格。
 - 新增 `CHANGELOG.md`。
 

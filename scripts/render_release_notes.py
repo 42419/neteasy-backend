@@ -24,8 +24,16 @@ ASSET_DESCRIPTIONS: tuple[tuple[str, str], ...] = (
         "Windows x64 便携版（解压后运行 `neteasy-backend.exe`）",
     ),
     (
+        "neteasy-backend-aarch64-pc-windows-msvc.zip",
+        "Windows ARM64 便携版（解压后运行 `neteasy-backend.exe`）",
+    ),
+    (
         "neteasy-backend-x86_64-unknown-linux-gnu.tar.gz",
         "Linux x86_64 便携版（glibc，解压后运行 `./neteasy-backend`）",
+    ),
+    (
+        "neteasy-backend-aarch64-unknown-linux-gnu.tar.gz",
+        "Linux ARM64 便携版（glibc，解压后运行 `./neteasy-backend`）",
     ),
     (
         "libneteasy_backend-arm64-v8a.so",
