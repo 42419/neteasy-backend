@@ -1033,7 +1033,7 @@ dependencies = [
 
 [[package]]
 name = "neteasy-backend"
-version = "0.11.0"
+version = "1.0.0"
 dependencies = [
  "aes",
  "aes-gcm",
