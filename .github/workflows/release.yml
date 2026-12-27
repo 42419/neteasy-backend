@@ -2,7 +2,7 @@ name: Release
 
 # 推送 `vX.Y.Z` 标签（或手动在标签 ref 上触发）后：
 # - 构建 Android 三个 ABI 的 JNI 动态库（直接上传 .so）
-# - 构建 Windows x64 / ARM64 与 Linux x86_64 / ARM64 独立可执行文件便携包
+# - 构建 Windows x64 / ARM64 与 Linux x64 / ARM64 独立可执行文件
 # - 汇总所有产物生成 SHA256SUMS
 # - 从 CHANGELOG.md 读取对应版本说明，并自动追加“文件链接 / target / SHA-256”发布文件表
 on:
@@ -51,16 +51,16 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            archive: neteasy-backend-x86_64-unknown-linux-gnu.tar.gz
+            asset: neteasy-backend-linux-x64
           - os: ubuntu-latest
             target: aarch64-unknown-linux-gnu
-            archive: neteasy-backend-aarch64-unknown-linux-gnu.tar.gz
+            asset: neteasy-backend-linux-arm64
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            archive: neteasy-backend-x86_64-pc-windows-msvc.zip
+            asset: neteasy-backend-windows-x64.exe
           - os: windows-latest
             target: aarch64-pc-windows-msvc
-            archive: neteasy-backend-aarch64-pc-windows-msvc.zip
+            asset: neteasy-backend-windows-arm64.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -94,27 +94,24 @@ jobs:
         shell: pwsh
         run: |
           & "target/${{ matrix.target }}/release/neteasy-backend.exe" --help | Out-Null
-      - name: 打包 Linux 便携版
+      - name: 整理 Linux 可执行文件
         if: runner.os == 'Linux'
         run: |
-          mkdir -p dist package
-          cp "target/${{ matrix.target }}/release/neteasy-backend" package/
-          cp README.md LICENSE NOTICE package/
-          tar -czf "dist/${{ matrix.archive }}" -C package .
-          ls -lh "dist/${{ matrix.archive }}"
-      - name: 打包 Windows 便携版
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/neteasy-backend" "dist/${{ matrix.asset }}"
+          chmod +x "dist/${{ matrix.asset }}"
+          ls -lh "dist/${{ matrix.asset }}"
+      - name: 整理 Windows 可执行文件
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path package, dist | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/neteasy-backend.exe" package/
-          Copy-Item README.md, LICENSE, NOTICE package/
-          Compress-Archive -Path "package/*" -DestinationPath "dist/${{ matrix.archive }}" -Force
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/neteasy-backend.exe" "dist/${{ matrix.asset }}"
           Get-ChildItem dist
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.target }}
-          path: dist/${{ matrix.archive }}
+          path: dist/${{ matrix.asset }}
           if-no-files-found: error
 
   publish:
