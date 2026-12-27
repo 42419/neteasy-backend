@@ -119,6 +119,14 @@ struct Inner {
     neapi_refreshing: AtomicBool,
 }
 
+struct NeapiRefreshGuard(Arc<Inner>);
+
+impl Drop for NeapiRefreshGuard {
+    fn drop(&mut self) {
+        self.0.neapi_refreshing.store(false, Ordering::SeqCst);
+    }
+}
+
 /// 请求管线的共享句柄，克隆开销很小。
 #[derive(Clone)]
 pub struct Request {
@@ -211,11 +219,12 @@ impl Request {
             format!("{}.{}.01.0", letters, now_ms())
         };
         let http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
+            // 上游 axios 默认不设总超时/连接超时（只有 options.timeout > 0 才限时）；
+            // 跳转次数与 follow-redirects 默认值 maxRedirects=5 保持一致。
+            .redirect(reqwest::redirect::Policy::limited(5))
             // 并发请求（比如首页同时拉 4 个接口）复用连接、减少握手；小包请求不等 Nagle 合并
             .tcp_nodelay(true)
             .pool_idle_timeout(Duration::from_secs(90))
-            .timeout(Duration::from_secs(30))
             .no_proxy()
             .build()
             .expect("http client");
@@ -569,11 +578,11 @@ impl Request {
                         let req = self.clone();
                         let version = stored.version.to_string();
                         tokio::spawn(async move {
+                            let _guard = NeapiRefreshGuard(req.inner.clone());
                             let mut q = Query::default();
                             q.params.insert("version".into(), version);
                             q.params.insert("behavior".into(), "update".into());
                             let _ = crate::module::register_neapikey::handle(q, &req).await;
-                            req.inner.neapi_refreshing.store(false, Ordering::SeqCst);
                         });
                     }
                 }
@@ -764,14 +773,13 @@ impl Request {
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .is_err()
         {
-            for _ in 0..200 {
-                if !self.inner.neapi_refreshing.load(Ordering::SeqCst) {
-                    break;
-                }
+            // 上游会 await 同一份共享刷新 Promise 直到结束，不设等待上限。
+            while self.inner.neapi_refreshing.load(Ordering::SeqCst) {
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
             return;
         }
+        let _guard = NeapiRefreshGuard(self.inner.clone());
         let version =
             crate::util::neapi::load_neapi_key_from(&self.inner.data_dir.join("neapi_key"))
                 .map(|s| s.version.to_string())
@@ -782,7 +790,6 @@ impl Request {
         }
         q.params.insert("behavior".into(), "update".into());
         let _ = crate::module::register_neapikey::handle(q, self).await;
-        self.inner.neapi_refreshing.store(false, Ordering::SeqCst);
     }
 
     async fn request_once(
@@ -820,10 +827,9 @@ impl Request {
         let proxy_client = if !options.proxy.is_empty() && !options.proxy.contains("pac") {
             reqwest::Proxy::all(&options.proxy).ok().map(|proxy| {
                 reqwest::Client::builder()
-                    .connect_timeout(Duration::from_secs(10))
+                    .redirect(reqwest::redirect::Policy::limited(5))
                     .tcp_nodelay(true)
                     .pool_idle_timeout(Duration::from_secs(90))
-                    .timeout(Duration::from_secs(30))
                     .no_proxy()
                     .proxy(proxy)
                     .build()

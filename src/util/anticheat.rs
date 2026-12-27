@@ -221,6 +221,8 @@ async fn post_form(
 ) -> Result<(u16, String), String> {
     let client = reqwest::Client::builder()
         .http1_only()
+        // 上游用原生 https.request，不自动跟随重定向。
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
         .build()
         .map_err(|e| e.to_string())?;
@@ -628,27 +630,80 @@ pub async fn mint_web_d() -> Result<String, String> {
 
 static ANDROID_CACHE: OnceLock<Mutex<Option<(String, u64)>>> = OnceLock::new();
 static WEB_CACHE: OnceLock<Mutex<Option<(String, u64)>>> = OnceLock::new();
-static ANDROID_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
-static WEB_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+type DtMintResult = Result<String, String>;
+type DtWatch = tokio::sync::watch::Receiver<Option<DtMintResult>>;
+static ANDROID_INFLIGHT: OnceLock<Mutex<Option<DtWatch>>> = OnceLock::new();
+static WEB_INFLIGHT: OnceLock<Mutex<Option<DtWatch>>> = OnceLock::new();
 static RANDOM_PLACEHOLDER: OnceLock<String> = OnceLock::new();
 #[cfg_attr(test, allow(dead_code))]
 static LAST_ANDROID_FAIL: OnceLock<Mutex<u64>> = OnceLock::new();
+
+enum MintRole {
+    Leader(tokio::sync::watch::Sender<Option<DtMintResult>>),
+    Follower(DtWatch),
+}
+
+fn claim_inflight(slot: &OnceLock<Mutex<Option<DtWatch>>>) -> MintRole {
+    let mu = slot.get_or_init(|| Mutex::new(None));
+    let mut guard = mu.lock().unwrap_or_else(|e| e.into_inner());
+    match guard.as_ref() {
+        Some(rx) => MintRole::Follower(rx.clone()),
+        None => {
+            let (tx, rx) = tokio::sync::watch::channel(None);
+            *guard = Some(rx);
+            MintRole::Leader(tx)
+        }
+    }
+}
+
+async fn wait_inflight(mut rx: DtWatch) -> DtMintResult {
+    loop {
+        if let Some(result) = rx.borrow_and_update().clone() {
+            return result;
+        }
+        if rx.changed().await.is_err() {
+            return Err("anticheat mint task cancelled".into());
+        }
+    }
+}
+
+fn finish_inflight(slot: &OnceLock<Mutex<Option<DtWatch>>>) {
+    if let Some(mu) = slot.get() {
+        *mu.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+struct InflightGuard(&'static OnceLock<Mutex<Option<DtWatch>>>);
+
+impl Drop for InflightGuard {
+    fn drop(&mut self) {
+        finish_inflight(self.0);
+    }
+}
 
 pub async fn get_android_dt(force: bool) -> Result<String, String> {
     let cache = ANDROID_CACHE.get_or_init(|| Mutex::new(None));
     if force {
         *cache.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
-    let lock = ANDROID_LOCK.get_or_init(|| tokio::sync::Mutex::new(()));
-    let _guard = lock.lock().await;
     if let Some((dt, ts)) = cache.lock().unwrap_or_else(|e| e.into_inner()).clone() {
         if now_ms() as u64 - ts < DT_TTL_MS {
             return Ok(dt);
         }
     }
-    let dt = mint_android_dt().await?;
-    *cache.lock().unwrap_or_else(|e| e.into_inner()) = Some((dt.clone(), now_ms() as u64));
-    Ok(dt)
+    match claim_inflight(&ANDROID_INFLIGHT) {
+        MintRole::Follower(rx) => wait_inflight(rx).await,
+        MintRole::Leader(tx) => {
+            let _guard = InflightGuard(&ANDROID_INFLIGHT);
+            let res = mint_android_dt().await;
+            if let Ok(dt) = &res {
+                *cache.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some((dt.clone(), now_ms() as u64));
+            }
+            let _ = tx.send(Some(res.clone()));
+            res
+        }
+    }
 }
 
 pub async fn get_web_d(force: bool) -> Result<String, String> {
@@ -656,16 +711,24 @@ pub async fn get_web_d(force: bool) -> Result<String, String> {
     if force {
         *cache.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
-    let lock = WEB_LOCK.get_or_init(|| tokio::sync::Mutex::new(()));
-    let _guard = lock.lock().await;
     if let Some((d, ts)) = cache.lock().unwrap_or_else(|e| e.into_inner()).clone() {
         if now_ms() as u64 - ts < DT_TTL_MS {
             return Ok(d);
         }
     }
-    let d = mint_web_d().await?;
-    *cache.lock().unwrap_or_else(|e| e.into_inner()) = Some((d.clone(), now_ms() as u64));
-    Ok(d)
+    match claim_inflight(&WEB_INFLIGHT) {
+        MintRole::Follower(rx) => wait_inflight(rx).await,
+        MintRole::Leader(tx) => {
+            let _guard = InflightGuard(&WEB_INFLIGHT);
+            let res = mint_web_d().await;
+            if let Ok(d) = &res {
+                *cache.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some((d.clone(), now_ms() as u64));
+            }
+            let _ = tx.send(Some(res.clone()));
+            res
+        }
+    }
 }
 
 pub fn invalidate_android_cache() {

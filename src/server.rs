@@ -197,6 +197,48 @@ pub fn build_app_with(request: Request, cache_ttl: Duration) -> Router {
     }))
 }
 
+fn escape_html(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Express `finalhandler` 的默认 HTML 错误页（未知路由 / body 超限）。
+fn finalhandler_response(head_only: bool, status: u16, message: &str) -> Response {
+    let body = format!(
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>{}</pre>\n</body>\n</html>\n",
+        escape_html(message)
+    );
+    let mut res = Response::new(if head_only {
+        Body::empty()
+    } else {
+        Body::from(body)
+    });
+    *res.status_mut() = StatusCode::from_u16(status).unwrap_or(StatusCode::NOT_FOUND);
+    res.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    res.headers_mut().insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("default-src 'none'"),
+    );
+    res.headers_mut().insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
+    res
+}
+
 fn json_response(status: u16, body: &Value, cookies: &[String]) -> Response {
     // Express 的 `res.send(string)` 会原样输出字符串（不额外包 JSON 引号）；
     // 空字符串即空响应体。对象/数组/数字等仍走 JSON 序列化。
@@ -353,13 +395,29 @@ fn cookie_from_js_value(v: &Value) -> Option<Cookie> {
     (!cookie.is_empty()).then_some(cookie)
 }
 
+fn file_cookie(
+    files: &indexmap::IndexMap<String, crate::util::index::UploadFile>,
+) -> Option<Cookie> {
+    // 对应上游 `req.files.cookie`：express-fileupload 的文件对象按自身可枚举键作为 cookie。
+    let f = files.get("cookie")?;
+    let mut c = Cookie::new();
+    c.insert("fieldname".into(), "cookie".into());
+    c.insert("originalname".into(), f.name.clone());
+    c.insert("encoding".into(), "7bit".into());
+    c.insert("mimetype".into(), f.mimetype.clone());
+    c.insert("size".into(), f.size.to_string());
+    c.insert("md5".into(), f.md5.clone());
+    Some(c)
+}
+
 fn resolve_cookie(
+    files: &indexmap::IndexMap<String, crate::util::index::UploadFile>,
     body_cookie: Option<&Value>,
     query_cookie: Option<&Value>,
     header_cookie: Cookie,
 ) -> Cookie {
-    body_cookie
-        .and_then(cookie_from_js_value)
+    file_cookie(files)
+        .or_else(|| body_cookie.and_then(cookie_from_js_value))
         .or_else(|| query_cookie.and_then(cookie_from_js_value))
         .unwrap_or(header_cookie)
 }
@@ -385,11 +443,13 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
         .or_else(|| app.routes_ci.get(&path.to_lowercase()))
         .copied()
     else {
-        return json_response(
-            404,
-            &json!({ "code": 404, "data": null, "msg": "Not Found" }),
-            &[],
-        );
+        let resource = req
+            .uri()
+            .path_and_query()
+            .map(|pq| pq.as_str())
+            .unwrap_or("/");
+        let message = format!("Cannot {} {}", req.method(), resource);
+        return finalhandler_response(req.method() == Method::HEAD, 404, &message);
     };
 
     let method = req.method().clone();
@@ -431,11 +491,7 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
     let bytes = match to_bytes(req.into_body(), max_body).await {
         Ok(bytes) => bytes,
         Err(_) => {
-            return json_response(
-                413,
-                &json!({ "code": 413, "msg": "Payload Too Large" }),
-                &[],
-            );
+            return finalhandler_response(method == Method::HEAD, 413, "Payload Too Large");
         }
     };
     let body_text = if is_multipart {
@@ -449,13 +505,19 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
     let mut headers_obj = indexmap::IndexMap::<String, String>::new();
     let mut raw_body = indexmap::IndexMap::<String, Value>::new();
     let mut files = indexmap::IndexMap::<String, crate::util::index::UploadFile>::new();
-    let mut query_cookie_value: Option<Value> = None;
+    let mut query_cookie_items: Vec<Value> = Vec::new();
     for (k, v) in parse_pairs(&query_str) {
         if k == "cookie" {
-            query_cookie_value = Some(Value::String(v.clone()));
+            query_cookie_items.push(Value::String(v.clone()));
         }
         params.insert(k, v);
     }
+    // Express 5 的 query parser 遇到重复键会得到数组；单值才是字符串。
+    let query_cookie_value: Option<Value> = match query_cookie_items.len() {
+        0 => None,
+        1 => query_cookie_items.into_iter().next(),
+        _ => Some(Value::Array(query_cookie_items)),
+    };
     let mut body_cookie_value: Option<Value> = None;
     if is_multipart {
         if let Some(b) = boundary.as_deref() {
@@ -524,6 +586,7 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
     // （空字符串/空对象都视为无效，继续回退下一级）
     params.shift_remove("cookie");
     let cookie = resolve_cookie(
+        &files,
         body_cookie_value.as_ref(),
         query_cookie_value.as_ref(),
         cookies_from_header,
@@ -559,9 +622,19 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
             // 对应上游 server.js 的 `if (moduleResponse.redirectUrl) res.redirect(status, url)`
             //（目前只有 /song/url/v1/302 使用）。
             if let Some(url) = &answer.redirect_url {
-                let mut res = Response::new(Body::empty());
-                *res.status_mut() =
-                    StatusCode::from_u16(answer.status).unwrap_or(StatusCode::FOUND);
+                let status = StatusCode::from_u16(answer.status).unwrap_or(StatusCode::FOUND);
+                let phrase = status.canonical_reason().unwrap_or("Found");
+                let body = if method == Method::HEAD {
+                    String::new()
+                } else {
+                    format!("{phrase}. Redirecting to {url}")
+                };
+                let mut res = Response::new(Body::from(body));
+                *res.status_mut() = status;
+                res.headers_mut().insert(
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("text/plain; charset=utf-8"),
+                );
                 if let Ok(v) = HeaderValue::from_str(url) {
                     res.headers_mut().insert(header::LOCATION, v);
                 }
@@ -650,10 +723,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn unknown_route_is_404() {
-        let (s, b) = get("/nope").await;
-        assert_eq!(s, 404);
-        assert_eq!(b["msg"], "Not Found");
+    async fn unknown_route_is_404_html_like_express() {
+        let res = app()
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/nope?x=1")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status().as_u16(), 404);
+        assert_eq!(
+            res.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/html; charset=utf-8"
+        );
+        let bytes = to_bytes(res.into_body(), 1 << 20).await.unwrap();
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(text.contains("<pre>Cannot GET /nope?x=1</pre>"), "{text}");
     }
 
     #[tokio::test]
@@ -795,7 +882,12 @@ mod tests {
     #[test]
     fn json_body_cookie_object_is_preserved() {
         let body = json!({ "cookie": { "MUSIC_U": "tok123", "n": 1, "b": false, "z": null } });
-        let cookie = resolve_cookie(Some(&body["cookie"]), None, Cookie::new());
+        let cookie = resolve_cookie(
+            &Default::default(),
+            Some(&body["cookie"]),
+            None,
+            Cookie::new(),
+        );
         assert_eq!(cookie.get("MUSIC_U").unwrap(), "tok123");
         assert_eq!(cookie.get("n").unwrap(), "1");
         assert_eq!(cookie.get("b").unwrap(), "false");
@@ -808,12 +900,13 @@ mod tests {
         let query = Value::String("MUSIC_U%3Dqok".into());
         let mut header = Cookie::new();
         header.insert("MUSIC_U".into(), "hdr".into());
-        let cookie = resolve_cookie(Some(&body), Some(&query), header);
+        let cookie = resolve_cookie(&Default::default(), Some(&body), Some(&query), header);
         assert_eq!(cookie.get("MUSIC_U").unwrap(), "qok");
 
         // body 里真实的 cookie 优先于 query
         let body = Value::String("MUSIC_U%3Dbody".into());
         let cookie = resolve_cookie(
+            &Default::default(),
             Some(&body),
             Some(&Value::String("MUSIC_U%3Dqok".into())),
             Cookie::new(),
@@ -822,11 +915,45 @@ mod tests {
 
         // 空对象/空字符串都继续回退
         let cookie = resolve_cookie(
+            &Default::default(),
             Some(&json!({})),
             Some(&Value::String(String::new())),
             Cookie::new(),
         );
         assert!(cookie.is_empty());
+    }
+
+    #[test]
+    fn duplicate_query_cookie_becomes_numeric_keys_like_array_object() {
+        let query = json!(["MUSIC_U=first", "second"]);
+        let cookie = resolve_cookie(&Default::default(), None, Some(&query), Cookie::new());
+        assert_eq!(cookie.get("0").unwrap(), "MUSIC_U=first");
+        assert_eq!(cookie.get("1").unwrap(), "second");
+        assert_eq!(cookie.len(), 2);
+    }
+
+    #[test]
+    fn uploaded_cookie_file_has_highest_priority() {
+        let mut files = indexmap::IndexMap::new();
+        files.insert(
+            "cookie".to_string(),
+            crate::util::index::UploadFile {
+                name: "x.txt".into(),
+                mimetype: "text/plain".into(),
+                data: b"abc".to_vec(),
+                size: 3,
+                md5: crate::util::crypto::md5_hex(b"abc"),
+            },
+        );
+        let cookie = resolve_cookie(
+            &files,
+            Some(&json!({"MUSIC_U": "body"})),
+            Some(&json!("MUSIC_U=query")),
+            Cookie::new(),
+        );
+        assert_eq!(cookie.get("fieldname").unwrap(), "cookie");
+        assert_eq!(cookie.get("originalname").unwrap(), "x.txt");
+        assert!(!cookie.contains_key("MUSIC_U"));
     }
 
     #[test]
