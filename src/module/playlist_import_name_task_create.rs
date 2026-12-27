@@ -3,7 +3,7 @@
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;
 use crate::util::request::{AnswerResult, Request};
-use serde_json::json;
+use serde_json::{json, Value};
 
 /// 对应 JS 的 `new Date().toLocaleString()` 默认格式（Node 默认 en-US / zh-CN 环境）。
 fn format_locale_datetime(tm: &libc::tm, zh: bool) -> String {
@@ -61,26 +61,35 @@ fn encode_uri(s: &str) -> String {
         .remove(b')').remove(b'#');
     utf8_percent_encode(s, SET).to_string()
 }
+fn upstream_reject() -> crate::util::request::Answer {
+    // 上游 JSON.parse 抛 SyntaxError / 非数组调用 .map 抛 TypeError，均无 body → 404
+    crate::util::request::Answer::new(404, Value::Null, vec![])
+}
+
+fn parse_json_array(raw: &str) -> Result<Vec<Value>, crate::util::request::Answer> {
+    match serde_json::from_str::<Value>(raw) {
+        Ok(Value::Array(items)) => Ok(items),
+        _ => Err(upstream_reject()),
+    }
+}
+
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let mut data = obj(json!({ "importStarPlaylist": query.or("importStarPlaylist", json!(false)) }));
     if let Some(local) = query.truthy("local") {
-        let parsed: serde_json::Value = serde_json::from_str(local)
-            .map_err(|e| crate::util::request::Answer::error(500, e.to_string()))?;
-        let songs: Vec<serde_json::Value> = parsed
-            .as_array()
-            .map(|arr| {
-                arr.iter()
-                    .map(|e| {
-                        let mut m = serde_json::Map::new();
-                        if let Some(v) = e.get("name") { m.insert("songName".into(), v.clone()); }
-                        if let Some(v) = e.get("artist") { m.insert("artistName".into(), v.clone()); }
-                        if let Some(v) = e.get("album") { m.insert("albumName".into(), v.clone()); }
-                        serde_json::Value::Object(m)
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        data.insert("multiSongs".into(), json!(serde_json::Value::Array(songs).to_string()));
+        let arr = parse_json_array(local)?;
+        let mut songs = Vec::with_capacity(arr.len());
+        for e in arr {
+            if e.is_null() {
+                // `e.name` 对 null 抛 TypeError
+                return Err(upstream_reject());
+            }
+            let mut m = serde_json::Map::new();
+            if let Some(v) = e.get("name") { m.insert("songName".into(), v.clone()); }
+            if let Some(v) = e.get("artist") { m.insert("artistName".into(), v.clone()); }
+            if let Some(v) = e.get("album") { m.insert("albumName".into(), v.clone()); }
+            songs.push(Value::Object(m));
+        }
+        data.insert("multiSongs".into(), json!(Value::Array(songs).to_string()));
     } else {
         let playlist_name = query
             .truthy("playlistName")
@@ -92,20 +101,15 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
             songs = json!([{ "name": playlist_name, "type": "", "url": url }]).to_string();
         }
         if let Some(link) = query.truthy("link") {
-            let parsed: serde_json::Value = serde_json::from_str(link)
-                .map_err(|e| crate::util::request::Answer::error(500, e.to_string()))?;
-            let list: Vec<serde_json::Value> = parsed
-                .as_array()
-                .map(|arr| {
-                    arr.iter()
-                        .map(|e| {
-                            let url = encode_uri(crate::util::index::js_string(e).as_str());
-                            json!({ "name": playlist_name, "type": "", "url": url })
-                        })
-                        .collect()
+            let arr = parse_json_array(link)?;
+            let list: Vec<Value> = arr
+                .iter()
+                .map(|e| {
+                    let url = encode_uri(crate::util::index::js_string(e).as_str());
+                    json!({ "name": playlist_name, "type": "", "url": url })
                 })
-                .unwrap_or_default();
-            songs = serde_json::Value::Array(list).to_string();
+                .collect();
+            songs = Value::Array(list).to_string();
         }
         data.insert("playlistName".into(), json!(playlist_name));
         data.insert("taskIdForLog".into(), json!(""));
@@ -150,5 +154,15 @@ mod tests {
             "2026/1/5 00:04:05"
         );
         assert!(default_playlist_name().starts_with("导入音乐 "));
+    }
+
+    #[test]
+    fn invalid_or_non_array_json_is_upstream_404() {
+        for raw in ["bad", "{}", "null", "123", "\"x\""] {
+            let err = parse_json_array(raw).unwrap_err();
+            assert_eq!(err.status, 404, "{raw}");
+            assert!(err.body.is_null());
+        }
+        assert_eq!(parse_json_array("[]").unwrap().len(), 0);
     }
 }

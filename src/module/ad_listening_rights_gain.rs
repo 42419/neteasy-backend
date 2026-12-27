@@ -59,15 +59,11 @@ fn stringify_js(v: &Value) -> String {
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let time = crate::util::index::now_ms() as i64;
-    let mut req_uid: Value = match query.get("reqUid").filter(|s| !s.is_empty()) {
-        Some(s) => Value::String(s.to_string()),
-        None => Value::String(String::new()),
-    };
-    let mut context_info: Option<String> = query.get("contextInfo").map(str::to_string);
-    let mut creative_type: Option<Value> =
-        query.get("creativeType").map(|s| Value::String(s.to_string()));
-    let mut general_rights_info: Option<String> =
-        query.get("generalRightsInfo").map(str::to_string);
+    let mut req_uid: Value = query.or("reqUid", Value::String(String::new()));
+    // 上游直接读取 query.xxx：JSON body 的原生类型（对象/数组/数字/null）必须保留
+    let mut context_info: Option<Value> = query.value("contextInfo");
+    let mut creative_type: Option<Value> = query.value("creativeType");
+    let mut general_rights_info: Option<Value> = query.value("generalRightsInfo");
     let mut hint: Map<String, Value> = Map::new();
 
     let need_ad = !truthy(&req_uid) || context_info.is_none() || creative_type.is_none();
@@ -114,7 +110,12 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
                     .or_else(|| pick(ad.pointer("/adLogId/contextInfo")))
                     .or_else(|| pick(ad.get("showContext")));
                     if let Some(ci) = ci {
-                        context_info = Some(stringify_js(&ci));
+                        let ci = if ci.is_string() {
+                            ci
+                        } else {
+                            Value::String(stringify_js(&ci))
+                        };
+                        context_info = Some(ci);
                     }
                 }
                 if creative_type.is_none() {
@@ -125,7 +126,12 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
                 }
                 if general_rights_info.is_none() {
                     if let Some(g) = ad.get("generalRightsInfo").filter(|v| truthy(v)) {
-                        general_rights_info = Some(stringify_js(g));
+                        let g = if g.is_string() {
+                            g.clone()
+                        } else {
+                            Value::String(stringify_js(g))
+                        };
+                        general_rights_info = Some(g);
                     }
                 }
                 let hint_cfg = ad.get("listeningRightHintInfo").and_then(|v| match v {
@@ -153,14 +159,15 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     }
 
     // rightsGainMethod: query truthy ? parseInt(query) : hint.rightsGainMethod || 2
+    // 注意上游对 hint 的值不做 parseInt，原生类型/字符串直接透传
     let rights_gain_method = if let Some(v) = parse_query_int(&query, "rightsGainMethod") {
         v
     } else if let Some(h) = hint.get("rightsGainMethod").filter(|v| truthy(v)) {
-        parse_int_value(h).map(|n| json!(n)).unwrap_or(Value::Null)
+        h.clone()
     } else {
         json!(2)
     };
-    let method_num = rights_gain_method.as_i64();
+    let method_num = rights_gain_method.as_f64();
 
     let exposure_time = parse_query_int(&query, "exposureTime").unwrap_or_else(|| json!(time));
     let click_time = parse_query_int(&query, "clickTime").unwrap_or_else(|| json!(time));
@@ -180,24 +187,27 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     let rights_type = parse_query_or_hint(&query, &hint, "rightsGainType");
     let rights_duration = parse_query_or_hint(&query, &hint, "rightsGainDuration");
     let step = parse_query_int(&query, "gainMethodStep");
-    let rights_ext: Option<Value> = if let Some(s) = query.truthy("rightsExtJson") {
-        Some(Value::String(s.to_string()))
-    } else {
-        hint.get("rightsExtJson")
+    // query.rightsExtJson || hint.rightsExtJson || undefined：保留 JSON 原生对象/数组
+    let rights_ext: Option<Value> = {
+        let fallback = hint
+            .get("rightsExtJson")
             .filter(|v| truthy(v))
             .cloned()
+            .unwrap_or(Value::Null);
+        let v = query.or("rightsExtJson", fallback);
+        (!v.is_null()).then_some(v)
     };
     // query.appInfo ? JSON.parse(query.appInfo) : undefined；解析失败时上游抛错 → 404
     let app_info: Option<Value> = if let Some(s) = query.truthy("appInfo") {
         match serde_json::from_str::<Value>(s) {
             Ok(v) => Some(v),
-            Err(_) => return Err(Answer::new(500, Value::Null, vec![])),
+            Err(_) => return Err(Answer::new(404, Value::Null, vec![])),
         }
     } else {
         None
     };
     let installed = parse_query_int(&query, "installed");
-    let sniff_time = if method_num == Some(3) || method_num == Some(6) {
+    let sniff_time = if method_num == Some(3.0) || method_num == Some(6.0) {
         Some(parse_query_int(&query, "sniffTime").unwrap_or_else(|| json!(time)))
     } else {
         None
@@ -239,7 +249,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         ordered.insert("gainMethodStep".into(), v);
     }
     if let Some(v) = general_rights_info {
-        ordered.insert("generalRightsInfo".into(), Value::String(v));
+        ordered.insert("generalRightsInfo".into(), v);
     }
     if let Some(v) = rights_ext {
         ordered.insert("rightsExtJson".into(), v);
@@ -248,7 +258,7 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         ordered.insert("appInfo".into(), v);
     }
     if let Some(v) = context_info {
-        ordered.insert("contextInfo".into(), Value::String(v));
+        ordered.insert("contextInfo".into(), v);
     }
     if let Some(v) = installed {
         ordered.insert("installed".into(), v);

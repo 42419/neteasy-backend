@@ -63,7 +63,12 @@ pub async fn handle(query: Query, _request: &Request) -> AnswerResult {
         .truthy("data")
         .or_else(|| query.truthy("hexString"))
         .unwrap_or("");
-    let is_req = query.get("isReq") != Some("false");
+    // 上游是 `query.isReq !== 'false'` 严格比较：JSON body 的 false 布尔值不等于字符串 'false'
+    let is_req = match query.raw_body.get("isReq") {
+        Some(Value::String(s)) => s != "false",
+        Some(_) => true,
+        None => query.get("isReq") != Some("false"),
+    };
     if data.is_empty() {
         return Ok(Answer::new(
             400,
