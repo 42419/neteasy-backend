@@ -3,13 +3,11 @@
 use crate::util::index::{obj, Query};
 use crate::util::request::{AnswerResult, Request};
 use serde_json::json;
-use crate::util::config::resource_type;
+use crate::util::config::{query_resource_type, resource_thread_id};
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let rtype = query.get("type").and_then(resource_type).unwrap_or("undefined");
-    let data = obj(json!({
-        "commentId": query.val("cid"),
-        "threadId": format!("{rtype}{}", query.js("id")),
-    }));
+    let rtype = query_resource_type(&query);
+    let mut data = obj(json!({ "commentId": query.val("cid") }));
+    data.insert("threadId".into(), resource_thread_id(&query, rtype, "id"));
     request
         .request(
             "/api/resource/comments/delete",

@@ -4,15 +4,13 @@ use crate::util::index::{obj, Query};
 use crate::util::option::create_option;
 use crate::util::request::{AnswerResult, Request};
 use serde_json::json;
-use crate::util::config::resource_type;
+use crate::util::config::{query_resource_type, resource_thread_id};
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let rtype = query.get("type").and_then(resource_type).unwrap_or("undefined");
-    let data = obj(json!({
-        "parentCommentId": query.val("parentCommentId"),
-        "threadId": format!("{rtype}{}", query.js("id")),
-        "time": query.or("time", json!(-1)),
-        "limit": query.or("limit", json!(20)),
-    }));
+    let rtype = query_resource_type(&query);
+    let mut data = obj(json!({ "parentCommentId": query.val("parentCommentId") }));
+    data.insert("threadId".into(), resource_thread_id(&query, rtype, "id"));
+    data.insert("time".into(), query.or("time", json!(-1)));
+    data.insert("limit".into(), query.or("limit", json!(20)));
     request
         .request("/api/resource/comment/floor/get", data, create_option(&query, "weapi"))
         .await

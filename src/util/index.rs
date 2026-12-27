@@ -322,6 +322,38 @@ pub fn js_loose_eq_number(v: &Value, n: f64) -> bool {
     }
 }
 
+/// JS `ToPrimitive`（default hint）在本项目支持的 JSON 类型上的结果。
+/// 数组走 `join(",")`，普通对象得到 `[object Object]`，其余原始值原样保留。
+pub fn js_to_primitive(v: &Value) -> Value {
+    match v {
+        Value::Array(_) | Value::Object(_) => Value::String(js_string(v)),
+        _ => v.clone(),
+    }
+}
+
+/// JS `+` 运算符（`None` 表示 `undefined`）：对象先做 `ToPrimitive`，任一侧是
+/// 字符串则按字符串拼接，否则做数值相加；`NaN`/`Infinity` 按 `JSON.stringify`
+/// 序列化为 `null`。
+pub fn js_add(a: Option<&Value>, b: Option<&Value>) -> Value {
+    let pa = a.map(js_to_primitive);
+    let pb = b.map(js_to_primitive);
+    let is_string = |v: &Option<Value>| matches!(v, Some(Value::String(_)));
+    if is_string(&pa) || is_string(&pb) {
+        let sa = pa
+            .as_ref()
+            .map(js_string)
+            .unwrap_or_else(|| "undefined".into());
+        let sb = pb
+            .as_ref()
+            .map(js_string)
+            .unwrap_or_else(|| "undefined".into());
+        return Value::String(format!("{sa}{sb}"));
+    }
+    let na = pa.as_ref().map(js_number_value).unwrap_or(f64::NAN);
+    let nb = pb.as_ref().map(js_number_value).unwrap_or(f64::NAN);
+    js_number_to_json(na + nb)
+}
+
 /// JS `Number(value)`（覆盖 JSON 原生类型：`null`/布尔/字符串/数组/普通对象）。
 pub fn js_number_value(v: &Value) -> f64 {
     match v {
@@ -792,6 +824,28 @@ mod tests {
         assert_eq!(js_json_parse_value(&json!([1])), Some(json!(1)));
         assert_eq!(js_json_parse_value(&json!([])), None);
         assert_eq!(js_json_parse_value(&json!({"a": 1})), None);
+    }
+
+    #[test]
+    fn js_add_matches_js_plus_semantics() {
+        assert_eq!(
+            js_add(Some(&json!("R_SO_4_")), Some(&json!(123))),
+            json!("R_SO_4_123")
+        );
+        assert_eq!(
+            js_add(Some(&json!("R_SO_4_")), Some(&json!(null))),
+            json!("R_SO_4_null")
+        );
+        assert_eq!(js_add(None, Some(&json!(123))), Value::Null);
+        assert_eq!(js_add(None, None), Value::Null);
+        assert_eq!(js_add(None, Some(&json!("123"))), json!("undefined123"));
+        assert_eq!(js_add(Some(&json!("R_")), None), json!("R_undefined"));
+        assert_eq!(js_add(Some(&json!(null)), Some(&json!(true))), json!(1));
+        assert_eq!(js_add(Some(&json!([])), Some(&json!(1))), json!("1"));
+        assert_eq!(
+            js_add(Some(&json!({"a": 1})), Some(&json!(1))),
+            json!("[object Object]1")
+        );
     }
 
     #[test]

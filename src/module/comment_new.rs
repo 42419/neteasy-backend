@@ -1,13 +1,13 @@
 //! 移植自 NeteaseCloudMusicApi 的 `module/comment_new.js`。
-use crate::util::config::resource_type;
-use crate::util::index::{js_number_to_json, js_number_to_string, js_number_value, obj, Query};
+use crate::util::config::{query_resource_type, resource_thread_id};
+use crate::util::index::{js_number_to_json, js_number_to_string, js_number_value, Data, Query};
 use crate::util::option::create_option;
 use crate::util::request::{AnswerResult, Request};
 use serde_json::{json, Value};
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
-    let rtype = query.get("type").and_then(resource_type).map(|s| s.to_string());
-    let thread_id = format!("{}{}", rtype.clone().unwrap_or_else(|| "undefined".into()), query.js("id"));
+    let rtype = query_resource_type(&query);
+    let thread_id = resource_thread_id(&query, rtype, "id");
     let page_size = query.or("pageSize", json!(20));
     let page_no = query.or("pageNo", json!(1));
     let sort_raw = query
@@ -33,13 +33,12 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     } else {
         json!("")
     };
-    let data = obj(json!({
-        "threadId": thread_id,
-        "pageNo": page_no,
-        "showInner": query.or("showInner", json!(true)),
-        "pageSize": page_size,
-        "cursor": cursor,
-        "sortType": js_number_to_json(sort_type),
-    }));
+    let mut data = Data::new();
+    data.insert("threadId".into(), thread_id);
+    data.insert("pageNo".into(), page_no);
+    data.insert("showInner".into(), query.or("showInner", json!(true)));
+    data.insert("pageSize".into(), page_size);
+    data.insert("cursor".into(), cursor);
+    data.insert("sortType".into(), js_number_to_json(sort_type));
     request.request("/api/v2/resource/comments", data, create_option(&query, "")).await
 }

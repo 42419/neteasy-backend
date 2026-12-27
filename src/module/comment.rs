@@ -1,9 +1,9 @@
 //! 移植自 NeteaseCloudMusicApi 的 `module/comment.js`。
 //! 发送、删除、回复评论（按 t：1 发送/0 删除/2 回复，写操作）。
-use crate::util::index::{obj, Query};
+use crate::util::index::{data, Query};
 use crate::util::request::{AnswerResult, Request};
 use serde_json::json;
-use crate::util::config::resource_type;
+use crate::util::config::{query_resource_type, resource_thread_id};
 use crate::util::index::Data;
 
 fn build(query: &Query) -> (&'static str, Data) {
@@ -13,12 +13,9 @@ fn build(query: &Query) -> (&'static str, Data) {
         Some("2") => "reply",
         _ => "undefined",
     };
-    let rtype = query
-        .get("type")
-        .and_then(resource_type)
-        .unwrap_or("undefined");
-    let mut data = obj(json!({ "threadId": format!("{rtype}{}", query.js("id")) }));
-    if rtype == "A_EV_2_" {
+    let rtype = query_resource_type(query);
+    let mut data = data(json!({ "threadId": resource_thread_id(query, rtype, "id") }));
+    if rtype == Some("A_EV_2_") {
         match query.value("threadId") {
             Some(v) => {
                 data.insert("threadId".into(), v);
