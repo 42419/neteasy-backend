@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/playlist_tracks.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/playlist_tracks.js`。
 //! 往歌单里添加 / 删除歌曲（写操作）：`op` 是 `add` 或 `del`，`pid` 是歌单 id，`tracks` 是逗号分隔的歌曲 id。
 //!
 //! 与上游一致的两个特点：
@@ -12,7 +12,8 @@ use serde_json::{json, Value};
 
 pub async fn handle(query: Query, request: &Request) -> AnswerResult {
     // 上游：query.tracks.split(',')；没传 tracks 会抛 TypeError（对外表现为 404）
-    let Some(tracks_param) = query.get("tracks") else {
+    let Some(Value::String(tracks_param)) = query.value("tracks") else {
+        // 缺失或非字符串时 .split 抛 TypeError（对外表现为 404）
         return Err(Answer::new(500, Value::Null, vec![]));
     };
     let tracks: Vec<&str> = tracks_param.split(',').collect();

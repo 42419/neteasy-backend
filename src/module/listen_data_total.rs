@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/listen_data_total.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/listen_data_total.js`。
 //! 累计听歌数据（累计时长等）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

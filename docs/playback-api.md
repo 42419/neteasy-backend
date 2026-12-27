@@ -1,9 +1,9 @@
 # 播放页、歌曲百科、MV 与下载接口（给 neteasy_flutter 用）
 
-这一批接口的**路径、加密方式、参数和默认值都逐行取自参照源码 [42419/api-enhanced](https://github.com/42419/api-enhanced) 里的同名模块**，
+这一批接口的**路径、加密方式、参数和默认值都逐行取自参照源码 [MFC-Creations/NeteaseCloudMusicApi](https://github.com/MFC-Creations/NeteaseCloudMusicApi) 里的同名模块**，
 而不是照参考文档写；CI 里的「对照上游」任务会检查这一点。参考文档只用来决定「要加哪些接口」。
 
-验证程度：返回结构来自 GitHub Actions（境外、游客身份）对真实服务器的调用，并和 fork 里的 Node 版在同一台机器上对比过；
+验证程度：返回结构来自 GitHub Actions（境外、游客身份）对真实服务器的调用，并和 Node 版在同一台机器上对比过；
 请求参数由单元测试解密核对。需要登录的、写操作的会明确标出。
 
 ## 1. 第一批：播放页主页、歌词、队列

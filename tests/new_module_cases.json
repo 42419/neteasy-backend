@@ -1,0 +1,2872 @@
+[
+ {
+  "ident": "activate_init_profile",
+  "params": {
+   "nickname": "1"
+  },
+  "calls": [
+   {
+    "uri": "/activate/initProfile",
+    "crypto": "eapi",
+    "data": {
+     "nickname": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "ad_get",
+  "params": {
+   "adextjson": "1",
+   "source": "1",
+   "type_ids": "1"
+  },
+  "calls": [
+   {
+    "uri": "/ad/get?type_ids=1",
+    "crypto": "xeapi",
+    "data": null
+   }
+  ]
+ },
+ {
+  "ident": "ad_listening_rights",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/ad/homepage/free/tab/extend/v2",
+    "crypto": "xeapi",
+    "data": null
+   }
+  ]
+ },
+ {
+  "ident": "ad_listening_rights_gain",
+  "params": {
+   "appInfo": "1",
+   "clickTime": "1",
+   "contextInfo": "1",
+   "creativeType": "1",
+   "exposureTime": "1",
+   "extraRightsGainDuration": "1",
+   "extraRightsGainMethod": "1",
+   "extraRightsType": "1",
+   "gainMethodStep": "1",
+   "generalRightsInfo": "1",
+   "installed": "1",
+   "nextRightsGainDuration": "1",
+   "playContinuously": "1",
+   "reqUid": "1",
+   "rightsExtJson": "1",
+   "rightsGainDuration": "1",
+   "rightsGainMethod": "1",
+   "rightsGainType": "1",
+   "sniffTime": "1",
+   "source": "1",
+   "type_ids": "1",
+   "uid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/ad/listening/rights/gain",
+    "crypto": "xeapi",
+    "data": null
+   }
+  ]
+ },
+ {
+  "ident": "banner_v3",
+  "params": {
+   "clientType": "1"
+  },
+  "calls": [
+   {
+    "uri": "/banner/get/v3",
+    "crypto": "weapi",
+    "data": {
+     "clientType": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "batch",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/batch",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "broadcast_sub",
+  "params": {
+   "id": "123",
+   "t": "1"
+  },
+  "calls": [
+   {
+    "uri": "/content/interact/collect",
+    "crypto": "eapi",
+    "data": {
+     "contentType": "BROADCAST",
+     "contentId": "123",
+     "cancelCollect": "false"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "calendar",
+  "params": {
+   "endTime": "10",
+   "startTime": "10"
+  },
+  "calls": [
+   {
+    "uri": "/mcalendar/detail",
+    "crypto": "weapi",
+    "data": {
+     "startTime": "10",
+     "endTime": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "captcha_safe_sent",
+  "params": {
+   "ctcode": "1"
+  },
+  "calls": [
+   {
+    "uri": "/sms/captcha/safe/sent",
+    "crypto": "eapi",
+    "data": {
+     "ctcode": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "captcha_sent",
+  "params": {
+   "ctcode": "1",
+   "phone": "1"
+  },
+  "calls": [
+   {
+    "uri": "/sms/captcha/sent",
+    "crypto": "weapi",
+    "data": {
+     "ctcode": "1",
+     "secrete": "music_middleuser_pclogin",
+     "cellphone": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "captcha_sent_v1",
+  "params": {
+   "ctcode": "1",
+   "phone": "1"
+  },
+  "calls": [
+   {
+    "uri": "/middle/captcha/sent/v1",
+    "crypto": "eapi",
+    "data": {
+     "ctcode": "1",
+     "secrete": "music_middleuser_pclogin",
+     "cellphone": "1",
+     "scene": "0"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "captcha_verify",
+  "params": {
+   "captcha": "1",
+   "ctcode": "1",
+   "phone": "1"
+  },
+  "calls": [
+   {
+    "uri": "/sms/captcha/verify",
+    "crypto": "weapi",
+    "data": {
+     "ctcode": "1",
+     "cellphone": "1",
+     "captcha": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "cellphone_existence_check",
+  "params": {
+   "countrycode": "1",
+   "phone": "1"
+  },
+  "calls": [
+   {
+    "uri": "/cellphone/existence/check",
+    "crypto": "eapi",
+    "data": {
+     "cellphone": "1",
+     "countrycode": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "chart_detail",
+  "params": {
+   "chartCode": "1",
+   "targetId": "1",
+   "targetType": "1"
+  },
+  "calls": [
+   {
+    "uri": "/chart/detail",
+    "crypto": "eapi",
+    "data": {
+     "chartCode": "1",
+     "targetId": "1",
+     "targetType": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "chart_song_detail",
+  "params": {
+   "chartCode": "1",
+   "targetId": "1",
+   "targetType": "1"
+  },
+  "calls": [
+   {
+    "uri": "/chart/song/detail",
+    "crypto": "eapi",
+    "data": {
+     "chartCode": "1",
+     "targetId": "1",
+     "targetType": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "check_music",
+  "params": {
+   "br": "1",
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/song/enhance/player/url",
+    "crypto": "weapi",
+    "data": {
+     "ids": "[123]",
+     "br": 1
+    }
+   }
+  ]
+ },
+ {
+  "ident": "cloud_import",
+  "params": {
+   "album": "1",
+   "artist": "1",
+   "bitrate": "1",
+   "fileSize": "1",
+   "fileType": "1",
+   "id": "123",
+   "md5": "1",
+   "song": "1"
+  },
+  "calls": [
+   {
+    "uri": "/cloud/upload/check/v2",
+    "crypto": "eapi",
+    "data": {
+     "uploadType": 0,
+     "songs": "[{\"md5\":\"1\",\"songId\":\"123\",\"bitrate\":\"1\",\"fileSize\":\"1\"}]"
+    }
+   },
+   {
+    "uri": "/cloud/user/song/import",
+    "crypto": "eapi",
+    "data": {
+     "uploadType": 0,
+     "songs": "[{\"songId\":456,\"bitrate\":\"1\",\"song\":\"1\",\"artist\":\"1\",\"album\":\"1\",\"fileName\":\"1.1\"}]"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "cloud_lyric_get",
+  "params": {
+   "sid": "123",
+   "uid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/cloud/lyric/get",
+    "crypto": "eapi",
+    "data": {
+     "userId": "123",
+     "songId": "123",
+     "lv": -1,
+     "kv": -1
+    }
+   }
+  ]
+ },
+ {
+  "ident": "cloud_match",
+  "params": {
+   "asid": "1",
+   "sid": "123",
+   "uid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/cloud/user/song/match",
+    "crypto": "weapi",
+    "data": {
+     "userId": "123",
+     "songId": "123",
+     "adjustSongId": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "countries_code_list",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/lbs/countries/v1",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "creator_authinfo_get",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/user/creator/authinfo/get",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "daily_signin",
+  "params": {
+   "type": "1"
+  },
+  "calls": [
+   {
+    "uri": "/point/dailyTask",
+    "crypto": "eapi",
+    "data": {
+     "type": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "device_kickoff",
+  "params": {
+   "captcha": "1",
+   "deviceKey": "1"
+  },
+  "calls": [
+   {
+    "uri": "/middle/user/security/device/kickoff",
+    "crypto": "eapi",
+    "data": {
+     "key": "1",
+     "captcha": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "device_list",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/middle/user/device/list",
+    "crypto": "eapi",
+    "data": {
+     "excStatus": "9"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "deviceinfo_center_upload",
+  "params": {
+   "deviceName": "1",
+   "name": "1"
+  },
+  "calls": [
+   {
+    "uri": "/deviceinfo/center/upload",
+    "crypto": "eapi",
+    "data": {
+     "deviceName": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "digitalAlbum_detail",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/vipmall/albumproduct/detail",
+    "crypto": "weapi",
+    "data": {
+     "id": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "digitalAlbum_ordering",
+  "params": {
+   "id": "123",
+   "payment": "1",
+   "quantity": "1"
+  },
+  "calls": [
+   {
+    "uri": "/ordering/web/digital",
+    "crypto": "weapi",
+    "data": {
+     "business": "Album",
+     "paymentMethod": "1",
+     "digitalResources": "[{\"business\":\"Album\",\"resourceID\":\"123\",\"quantity\":\"1\"}]",
+     "from": "web"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "digitalAlbum_sales",
+  "params": {
+   "ids": "1"
+  },
+  "calls": [
+   {
+    "uri": "/vipmall/albumproduct/album/query/sales",
+    "crypto": "weapi",
+    "data": {
+     "albumIds": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dislike_list",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/music/dislike/get",
+    "crypto": "xeapi",
+    "data": null
+   }
+  ]
+ },
+ {
+  "ident": "djRadio_top",
+  "params": {
+   "dataGapDays": "1",
+   "dataType": "1",
+   "djRadioId": "1",
+   "sortIndex": "1"
+  },
+  "calls": [
+   {
+    "uri": "/expert/worksdata/works/top/get",
+    "crypto": "eapi",
+    "data": {
+     "djRadioId": "1",
+     "sortIndex": "1",
+     "dataGapDays": "1",
+     "dataType": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_banner",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/djradio/banner/get",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "dj_category_excludehot",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/djradio/category/excludehot",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "dj_category_list",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/dj/radio/category/list",
+    "crypto": "xeapi",
+    "data": null
+   }
+  ]
+ },
+ {
+  "ident": "dj_category_recommend",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/djradio/home/category/recommend",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "dj_catelist",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/djradio/category/get",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "dj_difm_all_style_channel",
+  "params": {
+   "sources": "1"
+  },
+  "calls": [
+   {
+    "uri": "/dj/difm/all/style/channel/v2",
+    "crypto": "eapi",
+    "data": {
+     "sources": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_difm_channel_subscribe",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/dj/difm/channel/subscribe",
+    "crypto": "eapi",
+    "data": {
+     "id": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_difm_channel_unsubscribe",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/dj/difm/channel/unsubscribe",
+    "crypto": "eapi",
+    "data": {
+     "id": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_difm_playing_tracks_list",
+  "params": {
+   "channelId": "1",
+   "limit": "10",
+   "source": "1"
+  },
+  "calls": [
+   {
+    "uri": "/dj/difm/playing/tracks/list",
+    "crypto": "eapi",
+    "data": {
+     "limit": "10",
+     "source": "1",
+     "channelId": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_difm_subscribe_channels_get",
+  "params": {
+   "sources": "1"
+  },
+  "calls": [
+   {
+    "uri": "/dj/difm/subscribe/channels/get/v2",
+    "crypto": "eapi",
+    "data": {
+     "sources": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_hot",
+  "params": {
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/hot/v1",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10",
+     "offset": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_paygift",
+  "params": {
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/home/paygift/list",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10",
+     "offset": "10",
+     "_nmclfl": 1
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_personalize_recommend",
+  "params": {
+   "limit": "10"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/personalize/rcmd",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_program_toplist_hours",
+  "params": {
+   "limit": "10"
+  },
+  "calls": [
+   {
+    "uri": "/djprogram/toplist/hours",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_radio_hot",
+  "params": {
+   "cateId": "1",
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/hot",
+    "crypto": "weapi",
+    "data": {
+     "cateId": "1",
+     "limit": "10",
+     "offset": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_recommend_type",
+  "params": {
+   "type": "1"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/recommend",
+    "crypto": "weapi",
+    "data": {
+     "cateId": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_sub",
+  "params": {
+   "rid": "123",
+   "t": "1"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/sub",
+    "crypto": "weapi",
+    "data": {
+     "id": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_subscriber",
+  "params": {
+   "id": "123",
+   "limit": "10",
+   "time": "10"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/subscriber",
+    "crypto": "weapi",
+    "data": {
+     "time": "10",
+     "id": "123",
+     "limit": "10",
+     "total": "true"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_today_perfered",
+  "params": {
+   "page": "10"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/home/today/perfered",
+    "crypto": "weapi",
+    "data": {
+     "page": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_toplist",
+  "params": {
+   "limit": "10",
+   "offset": "10",
+   "type": "1"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/toplist",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10",
+     "offset": "10",
+     "type": "0"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_toplist_hours",
+  "params": {
+   "limit": "10"
+  },
+  "calls": [
+   {
+    "uri": "/dj/toplist/hours",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_toplist_newcomer",
+  "params": {
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/dj/toplist/newcomer",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10",
+     "offset": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_toplist_pay",
+  "params": {
+   "limit": "10"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/toplist/pay",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "dj_toplist_popular",
+  "params": {
+   "limit": "10"
+  },
+  "calls": [
+   {
+    "uri": "/dj/toplist/popular",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "event_del",
+  "params": {
+   "evId": "1"
+  },
+  "calls": [
+   {
+    "uri": "/event/delete",
+    "crypto": "weapi",
+    "data": {
+     "id": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "event_forward",
+  "params": {
+   "evId": "1",
+   "forwards": "1",
+   "uid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/event/forward",
+    "crypto": "eapi",
+    "data": {
+     "forwards": "1",
+     "id": "1",
+     "eventUserId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "event_privacy",
+  "params": {
+   "evId": "1",
+   "privacy": "1"
+  },
+  "calls": [
+   {
+    "uri": "/event/privacy/op",
+    "crypto": "eapi",
+    "data": {
+     "eventId": "1",
+     "privacy": 1
+    }
+   }
+  ]
+ },
+ {
+  "ident": "fans_group_detail",
+  "params": {
+   "groupId": "123",
+   "id": "123",
+   "scene": "1"
+  },
+  "calls": [
+   {
+    "uri": "/social/fansgroup/bff/detail/get",
+    "crypto": "eapi",
+    "data": {
+     "groupId": "123",
+     "scene": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "fans_group_feed_recommend",
+  "params": {
+   "artistSelf": "1",
+   "cursor": "10",
+   "fansGroupId": "123",
+   "groupId": "123",
+   "size": "10"
+  },
+  "calls": [
+   {
+    "uri": "/fans/group/feed/recommend/get",
+    "crypto": "eapi",
+    "data": {
+     "artistSelf": "1",
+     "fansGroupId": "123",
+     "cursor": "10",
+     "size": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "fans_group_user_group_detail",
+  "params": {
+   "groupId": "123",
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/social/fansgroup/bff/user/group/detail/get",
+    "crypto": "eapi",
+    "data": {
+     "groupId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "fans_group_user_groups",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/social/fansgroup/bff/user/groups/get",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "fanscenter_basicinfo_age_get",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/fanscenter/basicinfo/age/get",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "fanscenter_basicinfo_gender_get",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/fanscenter/basicinfo/gender/get",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "fanscenter_basicinfo_province_get",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/fanscenter/basicinfo/province/get",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "fanscenter_overview_get",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/fanscenter/overview/get",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "fanscenter_trend_list",
+  "params": {
+   "endTime": "10",
+   "startTime": "10",
+   "type": "1"
+  },
+  "calls": [
+   {
+    "uri": "/fanscenter/trend/list",
+    "crypto": "eapi",
+    "data": {
+     "startTime": "10",
+     "endTime": "10",
+     "type": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "get_userids",
+  "params": {
+   "nicknames": "1"
+  },
+  "calls": [
+   {
+    "uri": "/user/getUserIds",
+    "crypto": "weapi",
+    "data": {
+     "nicknames": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "history_recommend_songs",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/discovery/recommend/songs/history/recent",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "history_recommend_songs_detail",
+  "params": {
+   "date": "1"
+  },
+  "calls": [
+   {
+    "uri": "/discovery/recommend/songs/history/detail",
+    "crypto": "weapi",
+    "data": {
+     "date": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "hug_comment",
+  "params": {
+   "cid": "123",
+   "sid": "123",
+   "type": "1",
+   "uid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/v2/resource/comments/hug/listener",
+    "crypto": "eapi",
+    "data": {
+     "targetUserId": "123",
+     "commentId": "123",
+     "threadId": "R_MV_5_123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "lbs_city_code",
+  "params": {
+   "bizCode": "1"
+  },
+  "calls": [
+   {
+    "uri": "/lbs/city/code",
+    "crypto": "eapi",
+    "data": {
+     "bizCode": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "listentogether_accept",
+  "params": {
+   "inviterId": "1",
+   "roomId": "1"
+  },
+  "calls": [
+   {
+    "uri": "/listen/together/play/invitation/accept",
+    "crypto": "eapi",
+    "data": {
+     "refer": "inbox_invite",
+     "roomId": "1",
+     "inviterId": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "listentogether_end",
+  "params": {
+   "roomId": "1"
+  },
+  "calls": [
+   {
+    "uri": "/listen/together/end/v2",
+    "crypto": "eapi",
+    "data": {
+     "roomId": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "listentogether_heatbeat",
+  "params": {
+   "playStatus": "1",
+   "progress": "1",
+   "roomId": "1",
+   "songId": "123"
+  },
+  "calls": [
+   {
+    "uri": "/listen/together/heartbeat",
+    "crypto": "eapi",
+    "data": {
+     "roomId": "1",
+     "songId": "123",
+     "playStatus": "1",
+     "progress": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "listentogether_play_command",
+  "params": {
+   "clientSeq": "1",
+   "commandType": "1",
+   "formerSongId": "1",
+   "playStatus": "1",
+   "progress": "1",
+   "roomId": "1",
+   "targetSongId": "1"
+  },
+  "calls": [
+   {
+    "uri": "/listen/together/play/command/report",
+    "crypto": "eapi",
+    "data": {
+     "roomId": "1",
+     "commandInfo": "{\"commandType\":\"1\",\"progress\":\"1\",\"playStatus\":\"1\",\"formerSongId\":\"1\",\"targetSongId\":\"1\",\"clientSeq\":\"1\"}"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "listentogether_room_check",
+  "params": {
+   "roomId": "1"
+  },
+  "calls": [
+   {
+    "uri": "/listen/together/room/check",
+    "crypto": "eapi",
+    "data": {
+     "roomId": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "listentogether_room_create",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/listen/together/room/create",
+    "crypto": "eapi",
+    "data": {
+     "refer": "songplay_more"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "listentogether_status",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/listen/together/status/get",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "listentogether_sync_list_command",
+  "params": {
+   "commandType": "1",
+   "displayList": "1",
+   "randomList": "1",
+   "roomId": "1",
+   "userId": "123",
+   "version": "1"
+  },
+  "calls": [
+   {
+    "uri": "/listen/together/sync/list/command/report",
+    "crypto": "eapi",
+    "data": {
+     "roomId": "1",
+     "playlistParam": "{\"commandType\":\"1\",\"version\":[{\"userId\":\"123\",\"version\":\"1\"}],\"anchorSongId\":\"\",\"anchorPosition\":-1,\"randomList\":[\"1\"],\"displayList\":[\"1\"]}"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "listentogether_sync_playlist_get",
+  "params": {
+   "roomId": "1"
+  },
+  "calls": [
+   {
+    "uri": "/listen/together/sync/playlist/get",
+    "crypto": "eapi",
+    "data": {
+     "roomId": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "login",
+  "params": {
+   "email": "1",
+   "md5_password": "1",
+   "password": "1"
+  },
+  "calls": [
+   {
+    "uri": "/w/login",
+    "crypto": "eapi",
+    "data": {
+     "type": "0",
+     "https": "true",
+     "username": "1",
+     "password": "1",
+     "rememberLogin": "true"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "login_cellphone",
+  "params": {
+   "captcha": "1",
+   "countrycode": "1",
+   "md5_password": "1",
+   "password": "1",
+   "phone": "1",
+   "sca": "1"
+  },
+  "calls": [
+   {
+    "uri": "/w/login/cellphone",
+    "crypto": "weapi",
+    "data": {
+     "type": "1",
+     "https": "true",
+     "phone": "1",
+     "countrycode": "1",
+     "captcha": "1",
+     "remember": "true",
+     "secureCaptcha": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "login_refresh",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/login/token/refresh",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "logout",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/logout",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "middle_play_do_lottery",
+  "params": {
+   "activityId": "123",
+   "drawCount": "1"
+  },
+  "calls": [
+   {
+    "uri": "/middle/play/do/lottery",
+    "crypto": "eapi",
+    "data": {
+     "activityId": "123",
+     "drawCount": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "middle_play_lottery_remain_chance",
+  "params": {
+   "activityId": "123"
+  },
+  "calls": [
+   {
+    "uri": "/middle/play/lottery/remain/chance",
+    "crypto": "eapi",
+    "data": {
+     "activityId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "mlog_music_rcmd",
+  "params": {
+   "limit": "10",
+   "mvid": "123",
+   "songid": "1"
+  },
+  "calls": [
+   {
+    "uri": "/mlog/rcmd/feed/list",
+    "crypto": "eapi",
+    "data": {
+     "id": "123",
+     "type": 2,
+     "rcmdType": 20,
+     "limit": "10",
+     "extInfo": "{\"songId\":\"1\"}"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "mlog_to_video",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/mlog/video/convert/id",
+    "crypto": "weapi",
+    "data": {
+     "mlogId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "mlog_url",
+  "params": {
+   "id": "123",
+   "res": "1"
+  },
+  "calls": [
+   {
+    "uri": "/mlog/detail/v1",
+    "crypto": "weapi",
+    "data": {
+     "id": "123",
+     "resolution": "1",
+     "type": 1
+    }
+   }
+  ]
+ },
+ {
+  "ident": "msg_comments",
+  "params": {
+   "before": "10",
+   "limit": "10",
+   "uid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/v1/user/comments/123",
+    "crypto": "weapi",
+    "data": {
+     "beforeTime": "10",
+     "limit": "10",
+     "total": "true",
+     "uid": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "msg_forwards",
+  "params": {
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/forwards/get",
+    "crypto": "weapi",
+    "data": {
+     "offset": "10",
+     "limit": "10",
+     "total": "true"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "msg_notices",
+  "params": {
+   "lasttime": "10",
+   "limit": "10"
+  },
+  "calls": [
+   {
+    "uri": "/msg/notices",
+    "crypto": "weapi",
+    "data": {
+     "limit": "10",
+     "time": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "msg_private",
+  "params": {
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/msg/private/users",
+    "crypto": "weapi",
+    "data": {
+     "offset": "10",
+     "limit": "10",
+     "total": "true"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "msg_private_history",
+  "params": {
+   "before": "10",
+   "limit": "10",
+   "uid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/msg/private/history",
+    "crypto": "weapi",
+    "data": {
+     "userId": "123",
+     "limit": "10",
+     "time": "10",
+     "total": "true"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "msg_recentcontact",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/msg/recentcontact/get",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "musician_cloudbean",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/cloudbean/get",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "musician_cloudbean_obtain",
+  "params": {
+   "id": "123",
+   "period": "1"
+  },
+  "calls": [
+   {
+    "uri": "/nmusician/workbench/mission/reward/obtain/new",
+    "crypto": "weapi",
+    "data": {
+     "userMissionId": "123",
+     "period": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "musician_data_overview",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/creator/musician/statistic/data/overview/get",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "musician_play_trend",
+  "params": {
+   "endTime": "10",
+   "startTime": "10"
+  },
+  "calls": [
+   {
+    "uri": "/creator/musician/play/count/statistic/data/trend/get",
+    "crypto": "weapi",
+    "data": {
+     "startTime": "10",
+     "endTime": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "musician_sign",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/creator/user/access",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "musician_tasks",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/nmusician/workbench/mission/cycle/list",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "musician_vip_tasks",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/nmusician/workbench/special/right/vip/info",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "nickname_check",
+  "params": {
+   "nickname": "1"
+  },
+  "calls": [
+   {
+    "uri": "/nickname/duplicated",
+    "crypto": "weapi",
+    "data": {
+     "nickname": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "pl_count",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/pl/count",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "playmode_song_vector",
+  "params": {
+   "ids": "1"
+  },
+  "calls": [
+   {
+    "uri": "/playmode/song/vector/get",
+    "crypto": "eapi",
+    "data": {
+     "ids": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "radio_fm_personal",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/v1/radio/get",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "radio_fm_personal_mode",
+  "params": {
+   "limit": "10",
+   "mode": "1",
+   "submode": "1"
+  },
+  "calls": [
+   {
+    "uri": "/v1/radio/get",
+    "crypto": "eapi",
+    "data": {
+     "mode": "1",
+     "subMode": "1",
+     "limit": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "radio_fm_trash",
+  "params": {
+   "id": "123",
+   "time": "10"
+  },
+  "calls": [
+   {
+    "uri": "/radio/trash/add",
+    "crypto": "weapi",
+    "data": {
+     "songId": "123",
+     "alg": "RT",
+     "time": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "radio_like_v1",
+  "params": {
+   "alg": "1",
+   "id": "123",
+   "like": "1",
+   "source": "1",
+   "time": "10"
+  },
+  "calls": [
+   {
+    "uri": "/v1/radio/like",
+    "crypto": "xeapi",
+    "data": null
+   }
+  ]
+ },
+ {
+  "ident": "radio_sport_get",
+  "params": {
+   "bpm": "1"
+  },
+  "calls": [
+   {
+    "uri": "/radio/sport/get",
+    "crypto": "eapi",
+    "data": {
+     "bpm": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "rebind",
+  "params": {
+   "captcha": "1",
+   "ctcode": "1",
+   "oldcaptcha": "1",
+   "phone": "1"
+  },
+  "calls": [
+   {
+    "uri": "/user/replaceCellphone",
+    "crypto": "weapi",
+    "data": {
+     "captcha": "1",
+     "phone": "1",
+     "oldcaptcha": "1",
+     "ctcode": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "register_cellphone",
+  "params": {
+   "captcha": "1",
+   "countrycode": "1",
+   "nickname": "1",
+   "password": "1",
+   "phone": "1"
+  },
+  "calls": [
+   {
+    "uri": "/w/register/cellphone",
+    "crypto": "eapi",
+    "data": {
+     "captcha": "1",
+     "phone": "1",
+     "password": "c4ca4238a0b923820dcc509a6f75849b",
+     "nickname": "1",
+     "countrycode": "1",
+     "force": "false"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_activity_collect",
+  "params": {
+   "activityId": "123"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/activity/collect",
+    "crypto": "eapi",
+    "data": {
+     "activityId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_activity_get",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/rep/ugc/activity/get",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_exam_info_get",
+  "params": {
+   "examType": "1"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/exam/info/get",
+    "crypto": "eapi",
+    "data": {
+     "examType": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_exam_question_single_get",
+  "params": {
+   "examType": "1",
+   "taskId": "123"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/exam/question/single/get",
+    "crypto": "eapi",
+    "data": {
+     "examType": "1",
+     "taskId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_exam_result_get",
+  "params": {
+   "examType": "1",
+   "taskId": "123"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/exam/result/get",
+    "crypto": "eapi",
+    "data": {
+     "examType": "1",
+     "taskId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_exam_start",
+  "params": {
+   "examType": "1"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/exam/start",
+    "crypto": "eapi",
+    "data": {
+     "examType": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_exam_submit",
+  "params": {
+   "answer": "1",
+   "examType": "1",
+   "questionId": "1",
+   "taskId": "123"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/exam/submit",
+    "crypto": "eapi",
+    "data": {
+     "examType": "1",
+     "taskId": "123",
+     "questionId": "1",
+     "answer": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_user_collect_vip",
+  "params": {
+   "activityId": "123"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/user/collect-vip",
+    "crypto": "eapi",
+    "data": {
+     "activityId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_user_get",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/rep/ugc/user/get",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_user_sign",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/rep/ugc/user/sign",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "rep_ugc_user_vip",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/rep/ugc/user/vip",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "sati_resource_list",
+  "params": {
+   "tag": "1"
+  },
+  "calls": [
+   {
+    "uri": "/voice/sati/resource/list",
+    "crypto": "eapi",
+    "data": {
+     "tag": "1",
+     "firstQuery": false
+    }
+   }
+  ]
+ },
+ {
+  "ident": "sati_resource_list_more",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/voice/sati/resource/list/more/v1",
+    "crypto": "eapi",
+    "data": {
+     "id": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "sati_resource_sub",
+  "params": {
+   "cancel": "1",
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/voice/sati/resource/sub",
+    "crypto": "eapi",
+    "data": {
+     "id": "123",
+     "cancel": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "sati_resource_sub_list",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/voice/sati/resource/sub/list",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "sati_tag_list",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/voice/sati/tag/list",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "sati_timescene_resources_get",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/voice/sati/timescene/resources/get",
+    "crypto": "eapi",
+    "data": {
+     "firstQuery": false
+    }
+   }
+  ]
+ },
+ {
+  "ident": "send_album",
+  "params": {
+   "id": "123",
+   "msg": "1",
+   "user_ids": "1"
+  },
+  "calls": [
+   {
+    "uri": "/msg/private/send",
+    "crypto": "eapi",
+    "data": {
+     "id": "123",
+     "msg": "1",
+     "type": "album",
+     "userIds": "[1]"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "send_playlist",
+  "params": {
+   "msg": "1",
+   "playlist": "1",
+   "user_ids": "1"
+  },
+  "calls": [
+   {
+    "uri": "/msg/private/send",
+    "crypto": "eapi",
+    "data": {
+     "id": "1",
+     "type": "playlist",
+     "msg": "1",
+     "userIds": "[1]"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "send_song",
+  "params": {
+   "id": "123",
+   "msg": "1",
+   "user_ids": "1"
+  },
+  "calls": [
+   {
+    "uri": "/msg/private/send",
+    "crypto": "eapi",
+    "data": {
+     "id": "123",
+     "msg": "1",
+     "type": "song",
+     "userIds": "[1]"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "send_text",
+  "params": {
+   "msg": "1",
+   "user_ids": "1"
+  },
+  "calls": [
+   {
+    "uri": "/msg/private/send",
+    "crypto": "eapi",
+    "data": {
+     "type": "text",
+     "msg": "1",
+     "userIds": "[1]"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "setting",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/user/setting",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "share_resource",
+  "params": {
+   "id": "123",
+   "msg": "1",
+   "type": "1"
+  },
+  "calls": [
+   {
+    "uri": "/share/friends/resource",
+    "crypto": "xeapi",
+    "data": null
+   }
+  ]
+ },
+ {
+  "ident": "sheet_list",
+  "params": {
+   "ab": "1",
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/music/sheet/list/v1",
+    "crypto": "eapi",
+    "data": {
+     "id": "123",
+     "abTest": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "sheet_preview",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/music/sheet/preview/info",
+    "crypto": "eapi",
+    "data": {
+     "id": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "sign_happy_info",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/sign/happy/info",
+    "crypto": "weapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "simi_mv",
+  "params": {
+   "mvid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/discovery/simiMV",
+    "crypto": "weapi",
+    "data": {
+     "mvid": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "starpick_comments_summary",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/homepage/block/page",
+    "crypto": "eapi",
+    "data": {
+     "cursor": "{\"offset\":0,\"blockCodeOrderList\":[\"HOMEPAGE_BLOCK_NEW_HOT_COMMENT\"],\"refresh\":true}"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "summary_annual",
+  "params": {
+   "year": "1"
+  },
+  "calls": [
+   {
+    "uri": "/activity/summary/annual/1/data",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "thinktank_audit_resource_detail",
+  "params": {
+   "type": "1"
+  },
+  "calls": [
+   {
+    "uri": "/thinktank/audit/resource/detail",
+    "crypto": "eapi",
+    "data": {
+     "type": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "thinktank_audit_resource_update",
+  "params": {
+   "judgement": "1",
+   "taskId": "123",
+   "type": "1"
+  },
+  "calls": [
+   {
+    "uri": "/thinktank/audit/resource/update",
+    "crypto": "eapi",
+    "data": {
+     "type": "1",
+     "taskId": "123",
+     "judgement": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "threshold_detail_get",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/influencer/web/apply/threshold/detail/get",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "ugc_album_get",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/album/get",
+    "crypto": "eapi",
+    "data": {
+     "albumId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "ugc_artist_get",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/artist/get",
+    "crypto": "eapi",
+    "data": {
+     "artistId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "ugc_artist_search",
+  "params": {
+   "keyword": "1",
+   "limit": "10"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/artist/search",
+    "crypto": "eapi",
+    "data": {
+     "keyword": "1",
+     "limit": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "ugc_detail",
+  "params": {
+   "auditStatus": "1",
+   "limit": "10",
+   "offset": "10",
+   "order": "1",
+   "sortBy": "1",
+   "type": "1"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/detail",
+    "crypto": "weapi",
+    "data": {
+     "auditStatus": "1",
+     "limit": "10",
+     "offset": "10",
+     "order": "1",
+     "sortBy": "1",
+     "type": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "ugc_mv_get",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/mv/get",
+    "crypto": "eapi",
+    "data": {
+     "mvId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "ugc_song_get",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/rep/ugc/song/get",
+    "crypto": "eapi",
+    "data": {
+     "songId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "ugc_user_devote",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/rep/ugc/user/devote",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "user_audio",
+  "params": {
+   "uid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/djradio/get/byuser",
+    "crypto": "weapi",
+    "data": {
+     "userId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "user_bindingcellphone",
+  "params": {
+   "captcha": "1",
+   "countrycode": "1",
+   "password": "1",
+   "phone": "1"
+  },
+  "calls": [
+   {
+    "uri": "/user/bindingCellphone",
+    "crypto": "weapi",
+    "data": {
+     "phone": "1",
+     "countrycode": "1",
+     "captcha": "1",
+     "password": "c4ca4238a0b923820dcc509a6f75849b"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "user_cloud_del",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/cloud/del",
+    "crypto": "weapi",
+    "data": {
+     "songIds": [
+      "123"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "ident": "user_event_all",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/nuser/account/get",
+    "crypto": "weapi",
+    "data": {}
+   },
+   {
+    "uri": "/event/get/456",
+    "crypto": "eapi",
+    "data": {
+     "getcounts": true,
+     "time": -1,
+     "limit": 100,
+     "total": false,
+     "fromRN": "true"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "user_playlist_create",
+  "params": {
+   "limit": "10",
+   "offset": "10",
+   "uid": "123"
+  },
+  "calls": [
+   {
+    "uri": "/user/playlist/create",
+    "crypto": "eapi",
+    "data": {
+     "limit": "10",
+     "offset": "10",
+     "userId": "123",
+     "isWebview": "true",
+     "includeRedHeart": "true",
+     "includeTop": "true"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "user_replacephone",
+  "params": {
+   "captcha": "1",
+   "countrycode": "1",
+   "oldcaptcha": "1",
+   "phone": "1"
+  },
+  "calls": [
+   {
+    "uri": "/user/replaceCellphone",
+    "crypto": "weapi",
+    "data": {
+     "phone": "1",
+     "captcha": "1",
+     "oldcaptcha": "1",
+     "countrycode": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "user_social_status_edit",
+  "params": {
+   "actionUrl": "1",
+   "content": "1",
+   "iconUrl": "1",
+   "type": "1"
+  },
+  "calls": [
+   {
+    "uri": "/social/user/status/edit",
+    "crypto": "eapi",
+    "data": {
+     "content": "{\"type\":\"1\",\"iconUrl\":\"1\",\"content\":\"1\",\"actionUrl\":\"1\"}"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "user_social_status_support",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/social/user/status/support",
+    "crypto": "eapi",
+    "data": {}
+   }
+  ]
+ },
+ {
+  "ident": "user_update",
+  "params": {
+   "birthday": "1",
+   "city": "1",
+   "gender": "1",
+   "nickname": "1",
+   "province": "1",
+   "signature": "1"
+  },
+  "calls": [
+   {
+    "uri": "/user/profile/update",
+    "crypto": "eapi",
+    "data": {
+     "birthday": "1",
+     "city": "1",
+     "gender": "1",
+     "nickname": "1",
+     "province": "1",
+     "signature": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "verify_getQr",
+  "params": {
+   "evid": "1",
+   "sign": "1",
+   "token": "1",
+   "type": "1",
+   "vid": "1"
+  },
+  "calls": [
+   {
+    "uri": "/frontrisk/verify/getqrcode",
+    "crypto": "weapi",
+    "data": {
+     "verifyConfigId": "1",
+     "verifyType": "1",
+     "token": "1",
+     "params": "{\"event_id\":\"1\",\"sign\":\"1\"}",
+     "size": 150
+    }
+   }
+  ]
+ },
+ {
+  "ident": "verify_qrcodestatus",
+  "params": {
+   "qr": "1"
+  },
+  "calls": [
+   {
+    "uri": "/frontrisk/verify/qrcodestatus",
+    "crypto": "weapi",
+    "data": {
+     "qrCode": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "vip_growthpoint_get",
+  "params": {
+   "ids": "1"
+  },
+  "calls": [
+   {
+    "uri": "/vipnewcenter/app/level/task/reward/get",
+    "crypto": "weapi",
+    "data": {
+     "taskIds": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "vip_growthpoint_getall",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/vipnewcenter/app/level/task/reward/getall",
+    "crypto": "xeapi",
+    "data": null
+   }
+  ]
+ },
+ {
+  "ident": "voice_delete",
+  "params": {
+   "ids": "1"
+  },
+  "calls": [
+   {
+    "uri": "/content/voice/delete",
+    "crypto": "eapi",
+    "data": {
+     "ids": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "voice_detail",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/voice/workbench/voice/detail",
+    "crypto": "eapi",
+    "data": {
+     "id": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "voice_lyric",
+  "params": {
+   "id": "123"
+  },
+  "calls": [
+   {
+    "uri": "/voice/lyric/get",
+    "crypto": "eapi",
+    "data": {
+     "programId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "voicelist_list_search",
+  "params": {
+   "displayStatus": "1",
+   "limit": "10",
+   "name": "1",
+   "offset": "10",
+   "type": "1",
+   "voiceFeeType": "1",
+   "voiceListId": "123"
+  },
+  "calls": [
+   {
+    "uri": "/voice/workbench/voice/list",
+    "crypto": "eapi",
+    "data": {
+     "limit": "10",
+     "offset": "10",
+     "name": "1",
+     "displayStatus": "1",
+     "type": "1",
+     "voiceFeeType": "1",
+     "radioId": "123"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "voicelist_search",
+  "params": {
+   "keyword": "1",
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/search/voicelist/get",
+    "crypto": "eapi",
+    "data": {
+     "keyword": "1",
+     "scene": "normal",
+     "limit": "10",
+     "offset": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "voicelist_trans",
+  "params": {
+   "limit": "10",
+   "offset": "10",
+   "position": "1",
+   "programId": "123",
+   "radioId": "123"
+  },
+  "calls": [
+   {
+    "uri": "/voice/workbench/radio/program/trans",
+    "crypto": "eapi",
+    "data": {
+     "limit": "10",
+     "offset": "10",
+     "radioId": "123",
+     "programId": "123",
+     "position": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "yunbei_expense",
+  "params": {
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/point/expense",
+    "crypto": "eapi",
+    "data": {
+     "limit": "10",
+     "offset": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "yunbei_rcmd_song",
+  "params": {
+   "id": "123",
+   "reason": "1",
+   "yunbeiNum": "1"
+  },
+  "calls": [
+   {
+    "uri": "/yunbei/rcmd/song/submit",
+    "crypto": "weapi",
+    "data": {
+     "songId": "123",
+     "reason": "1",
+     "scene": "",
+     "fromUserId": -1,
+     "yunbeiNum": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "yunbei_rcmd_song_history",
+  "params": {
+   "cursor": "10",
+   "size": "10"
+  },
+  "calls": [
+   {
+    "uri": "/yunbei/rcmd/song/history/list",
+    "crypto": "weapi",
+    "data": {
+     "page": "{\"size\":\"10\",\"cursor\":\"10\"}"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "yunbei_receipt",
+  "params": {
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/point/receipt",
+    "crypto": "eapi",
+    "data": {
+     "limit": "10",
+     "offset": "10"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "yunbei_sign",
+  "params": {},
+  "calls": [
+   {
+    "uri": "/pointmall/user/sign",
+    "crypto": "xeapi",
+    "data": null
+   }
+  ]
+ },
+ {
+  "ident": "yunbei_task_finish",
+  "params": {
+   "depositCode": "1",
+   "userTaskId": "1"
+  },
+  "calls": [
+   {
+    "uri": "/usertool/task/point/receive",
+    "crypto": "weapi",
+    "data": {
+     "userTaskId": "1",
+     "depositCode": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "yunbei_task_finish_v1",
+  "params": {
+   "yunbeiAmount": "1"
+  },
+  "calls": [
+   {
+    "uri": "/ad/power/yunbei/distribution/create",
+    "crypto": "weapi",
+    "data": {
+     "yunbeiAmount": "1"
+    }
+   }
+  ]
+ },
+ {
+  "ident": "yunbei_task_recommend_song",
+  "params": {
+   "limit": "10",
+   "offset": "10"
+  },
+  "calls": [
+   {
+    "uri": "/ad/power/yunbei/distribution/recommend/song",
+    "crypto": "weapi",
+    "data": {
+     "offset": "10",
+     "limit": "10"
+    }
+   }
+  ]
+ }
+]

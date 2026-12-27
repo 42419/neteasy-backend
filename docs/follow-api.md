@@ -83,10 +83,10 @@ for (final e in res['events'] as List) {
 
 后两个我没有找到合适的 `actid`，只核对了请求参数，没有联网验证返回结构。
 
-## 5. 没有移植的
+## 5. 后续补齐的接口
 
-- **动态的写操作**：转发（`event_forward`）、删除（`event_del`）、改隐私（`event_privacy`）、分享到动态（`share_resource`，它还依赖反作弊 token）。和之前不做发评论的原因一样。
-- **视频流**（`video_timeline_*`）、**私信与通知**（`msg_*`）：不确定「关注」页要不要，等你确认。
+早期「关注」页批次没有纳入动态写操作（转发 `event_forward`、删除 `event_del`、改隐私 `event_privacy`、分享 `share_resource`）、
+视频流（`video_timeline_*`）以及私信与通知（`msg_*`）；后续 200 个接口批次已按上游源码全部补齐并移植。
 
 ## 6. 缓存
 

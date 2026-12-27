@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/scrobble.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/scrobble.js`。
 //! 听歌打点：播放时上报，网易云才会把这首歌记进「最近播放」「听歌排行」和累计听歌数据。
 //!
 //! 和上游一样分两步：先发 `startplay`（进「最近播放」），再发 `play`（带播放秒数，涨听歌计数）。

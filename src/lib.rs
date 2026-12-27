@@ -1,11 +1,11 @@
-//! neteasy-backend：内嵌的网易云音乐 API 后端，是 `NeteaseCloudMusicApiEnhanced`（api-enhanced）
+//! neteasy-backend：内嵌的网易云音乐 API 后端，是 `NeteaseCloudMusicApi`
 //! 中 neteasy 应用实际用到的接口的 Rust 移植版。
 //!
 //! 目录结构有意与上游保持一致，这样上游的改动可以按文件逐个对照移植：
 //!   util/             <- util/            （crypto、request、option、config、xeapi_key、index 工具）
 //!   module/           <- module/          （一个接口一个文件；文件名 == 路由里的 `/` 换成 `_`）
 //!   server            <- server.js        （HTTP 路由、query/cookie 处理、Set-Cookie）
-//!   generate_config   <- generateConfig.js （游客 token 与 xeapi 公钥的启动初始化）
+//!   generate_config   <- generateConfig.js （设备 ID、xeapi 公钥与 neapi 配置的启动初始化）
 // 模块返回 `Result<Answer, Answer>`，对应上游对 `{ status, body, cookie }` 的 resolve/reject。
 #![allow(clippy::result_large_err)]
 
@@ -28,7 +28,7 @@ use std::time::Duration;
 pub struct ServeOptions {
     pub host: String,
     pub port: u16,
-    /// 设备 ID、xeapi 公钥、游客 token 在两次运行之间的缓存目录。
+    /// 设备 ID、xeapi 公钥、neapi 配置在两次运行之间的缓存目录。
     pub data_dir: PathBuf,
     /// GET 响应缓存的有效期（秒），0 表示关闭。默认 120，对应上游的 `2 minutes`。
     pub cache_ttl_secs: u64,
@@ -62,7 +62,10 @@ pub async fn serve_with_ready(
     ready: Option<mpsc::Sender<std::io::Result<SocketAddr>>>,
 ) -> std::io::Result<()> {
     let request = util::request::Request::new(&opts.data_dir);
-    request.set_default_random_cn_ip(opts.random_cn_ip);
+    // 对应上游的进程环境变量 `ENABLE_RANDOM_CN_IP`：命令行开关只是设置它的快捷方式。
+    if opts.random_cn_ip {
+        std::env::set_var("ENABLE_RANDOM_CN_IP", "true");
+    }
     let bound = match tokio::net::TcpListener::bind((opts.host.as_str(), opts.port)).await {
         Ok(l) => l.local_addr().map(|addr| (l, addr)),
         Err(e) => Err(e),

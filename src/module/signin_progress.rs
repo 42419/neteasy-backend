@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/signin_progress.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/signin_progress.js`。
 //! 签到进度（只读，不会签到）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

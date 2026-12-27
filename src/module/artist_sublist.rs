@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/artist_sublist.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/artist_sublist.js`。
 //! 收藏的艺人。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

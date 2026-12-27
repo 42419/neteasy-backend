@@ -1,12 +1,12 @@
-// 注入固定随机数后运行 api-enhanced 的 util/crypto.js，生成 tests/vectors.json（Rust 对拍用的向量）。
-// 用法：node scripts/gen_vectors.js <api-enhanced 目录>/util/crypto.js
+// 注入固定随机数后运行 NeteaseCloudMusicApi 的 util/crypto.js，生成 tests/vectors.json（Rust 对拍用的向量）。
+// 用法：node scripts/gen_vectors.js <NeteaseCloudMusicApi 目录>/util/crypto.js
 // （该文件所在位置需要能解析到 `crypto-js` 和 `node-forge`；'./zstd' 可以桩成空模块）
 const path = require('path')
 const fs = require('fs')
 const nodeCrypto = require('crypto')
 const zlib = require('zlib')
 
-const cryptoJsPath = path.resolve(process.argv[2] || '../api-enhanced/util/crypto.js')
+const cryptoJsPath = path.resolve(process.argv[2] || '../NeteaseCloudMusicApi/util/crypto.js')
 const out = path.resolve(__dirname, '../tests/vectors.json')
 
 // ---- 确定性的随机数

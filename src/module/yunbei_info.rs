@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/yunbei_info.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/yunbei_info.js`。
 //! 云贝账户信息（只读，不会签到或领取）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

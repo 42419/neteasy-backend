@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/mv_url.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/mv_url.js`。
 //! MV 播放地址。`id` 是 MV id，`r` 是清晰度（默认 1080）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

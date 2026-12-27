@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/vip_tasks_v1.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/vip_tasks_v1.js`。
 //! 会员任务进度（xeapi 加密，测试里只核对路径）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

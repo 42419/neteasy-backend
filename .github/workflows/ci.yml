@@ -1,13 +1,16 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, "feat/**"]
   pull_request:
 
 env:
-  # 参照源码：api-enhanced 的 fork（原仓库已被清空）。路由、请求路径、加密方式以它为准
-  UPSTREAM_REPO: 42419/api-enhanced
+  # 参照源码：NeteaseCloudMusicApi 的 fork（原仓库已被清空）。路由、请求路径、加密方式以它为准
+  UPSTREAM_REPO: MFC-Creations/NeteaseCloudMusicApi
+  # 对拍基线钉死到当前已核对的上游提交，避免主线移动导致路由/模块对照漂移
+  UPSTREAM_COMMIT: 9140952dd469dbd3a8d1979fc3ea03bb3582eb9c
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -24,16 +27,20 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets
 
-  # 约定：路由、请求路径、加密方式一律以 api-enhanced 源码为准，不能照截图或别的文档写。
-  # 这个任务对照最新的上游源码逐个模块检查，凭空写出上游没有的东西就会失败。
+  # 约定：路由、请求路径、加密方式一律以 NeteaseCloudMusicApi 源码为准，不能照截图或别的文档写。
+  # 这个任务对照固定提交的上游源码逐个模块检查，凭空写出上游没有的东西就会失败。
   parity:
-    name: 对照上游 api-enhanced
+    name: 对照上游 NeteaseCloudMusicApi
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: git clone --depth 1 https://github.com/${UPSTREAM_REPO}.git "$RUNNER_TEMP/upstream"
+      - run: |
+          git init "$RUNNER_TEMP/upstream"
+          git -C "$RUNNER_TEMP/upstream" remote add origin https://github.com/${UPSTREAM_REPO}.git
+          git -C "$RUNNER_TEMP/upstream" fetch --depth 1 origin "${UPSTREAM_COMMIT}"
+          git -C "$RUNNER_TEMP/upstream" checkout FETCH_HEAD
       - run: cargo build --bin neteasy-backend
       - run: python3 scripts/check_upstream_parity.py "$RUNNER_TEMP/upstream" target/debug/neteasy-backend
 

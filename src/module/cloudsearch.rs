@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/cloudsearch.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/cloudsearch.js`。
 //! 搜索（官方客户端搜索页用的版本，比 `search` 返回得更全，带歌曲权限信息）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/vip_sign_history.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/vip_sign_history.js`。
 //! 会员签到历史。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

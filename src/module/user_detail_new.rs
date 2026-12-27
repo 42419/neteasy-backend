@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/user_detail_new.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/user_detail_new.js`。
 //! 用户资料（新版，字段比 `user/detail` 更全）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

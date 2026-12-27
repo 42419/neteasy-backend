@@ -1,0 +1,9 @@
+//! 移植自 NeteaseCloudMusicApi 的 `module/rep_ugc_user_sign.js`。
+use crate::util::index::Query;
+use crate::util::option::create_option;
+use crate::util::request::{AnswerResult, Request};
+use serde_json::Map;
+
+pub async fn handle(query: Query, request: &Request) -> AnswerResult {
+    request.request("/api/rep/ugc/user/sign", Map::new(), create_option(&query, "eapi")).await
+}

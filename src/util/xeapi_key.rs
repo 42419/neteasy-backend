@@ -1,4 +1,4 @@
-//! 对应 api-enhanced 的 `util/xeapiKey.js`：xeapi 公钥的获取与解析。
+//! 对应 NeteaseCloudMusicApi 的 `util/xeapiKey.js`：xeapi 公钥的获取与解析。
 
 use super::crypto::XeapiPublicKey;
 use super::index::{js_string, Query};

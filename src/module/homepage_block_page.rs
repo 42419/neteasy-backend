@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/homepage_block_page.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/homepage_block_page.js`。
 //! 官方首页的区块列表：推荐歌单、云村热播、雷达歌单、有声书……都由它按官方顺序返回。
 //! 翻页时把上一页返回的 `cursor` 带回来。
 use crate::util::index::{obj, Query};

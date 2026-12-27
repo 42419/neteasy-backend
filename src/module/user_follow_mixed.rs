@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/user_follow_mixed.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/user_follow_mixed.js`。
 //! 关注列表（用户和艺人混合，带翻页游标）。`scene`：0 全部关注，1 关注的歌手，2 关注的用户。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

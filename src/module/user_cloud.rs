@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/user_cloud.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/user_cloud.js`。
 //! 云盘里的歌曲列表。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

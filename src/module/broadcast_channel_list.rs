@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/broadcast_channel_list.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/broadcast_channel_list.js`。
 //! 广播电台列表，按分类 / 地区筛选，用 `lastId` 和 `score` 翻页。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

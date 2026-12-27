@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/listen_data_today_song.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/listen_data_today_song.js`。
 //! 今日听歌排行。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

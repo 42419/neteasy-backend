@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/user_binding.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/user_binding.js`。
 //! 账号绑定信息（手机、第三方账号）。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;

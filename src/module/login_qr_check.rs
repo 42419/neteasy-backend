@@ -1,4 +1,4 @@
-//! 移植自 api-enhanced 的 `module/login_qr_check.js`。
+//! 移植自 NeteaseCloudMusicApi 的 `module/login_qr_check.js`。
 use crate::util::index::{obj, Query};
 use crate::util::option::create_option;
 use crate::util::request::{Answer, AnswerResult, Request};
