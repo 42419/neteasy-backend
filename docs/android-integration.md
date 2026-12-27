@@ -11,8 +11,9 @@ makes the bind fail and the whole app unusable.
 ## 1. Get the libraries
 
 - CI: open the latest run of **CI** → artifact `jniLibs` (contains `arm64-v8a/`, `armeabi-v7a/`, `x86_64/`), or
-- Release: each tagged release has three files attached directly (no zip): `libneteasy_backend-arm64-v8a.so`,
-  `libneteasy_backend-armeabi-v7a.so`, `libneteasy_backend-x86_64.so`, plus `SHA256SUMS`. Download them and save each as
+- Release: each tagged release attaches the Android libraries directly (no zip): `libneteasy_backend-arm64-v8a.so`,
+  `libneteasy_backend-armeabi-v7a.so`, `libneteasy_backend-x86_64.so`, plus `SHA256SUMS`. The same release also ships
+  desktop packages for Windows (x64 / ARM64) and Linux (x86_64 / ARM64). Download the Android libraries and save each as
   `app/src/main/jniLibs/<abi>/libneteasy_backend.so` (drop the `-<abi>` suffix from the file name), or
 - Local: `cargo install cargo-ndk && cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o jniLibs build --release --lib`
 
@@ -84,8 +85,9 @@ The caller has to hand the returned port to the client code — it is no longer 
 ### 1. 拿到动态库
 
 - CI：打开最近一次 **CI** 运行，下载 artifact `jniLibs`（含 `arm64-v8a/`、`armeabi-v7a/`、`x86_64/`）；或
-- Release：每个 tag 的 Release 里直接附带三个文件（不是 zip）：`libneteasy_backend-arm64-v8a.so`、
-  `libneteasy_backend-armeabi-v7a.so`、`libneteasy_backend-x86_64.so`，外加 `SHA256SUMS`。下载后分别保存为
+- Release：每个 tag 的 Release 里直接附带 Android 的三个文件（不是 zip）：`libneteasy_backend-arm64-v8a.so`、
+  `libneteasy_backend-armeabi-v7a.so`、`libneteasy_backend-x86_64.so`，外加 `SHA256SUMS`；同一个 Release 也会附带
+  Windows（x64 / ARM64）和 Linux（x86_64 / ARM64）的桌面便携包。下载对应 ABI 后分别保存为
   `app/src/main/jniLibs/<abi>/libneteasy_backend.so`（文件名去掉 `-<abi>` 后缀）；或
 - 本地：`cargo install cargo-ndk && cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o jniLibs build --release --lib`
 

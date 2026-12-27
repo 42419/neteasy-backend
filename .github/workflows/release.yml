@@ -1,7 +1,10 @@
 name: Release
 
-# 打 `vX.Y.Z` 标签（或手动指定该标签触发）后：构建三个 ABI 的动态库，并把 .so 文件和 SHA256SUMS 直接上传到 GitHub Release（不打 zip）。
-# 文件名里带 ABI：libneteasy_backend-arm64-v8a.so / -armeabi-v7a.so / -x86_64.so
+# 推送 `vX.Y.Z` 标签（或手动在标签 ref 上触发）后：
+# - 构建 Android 三个 ABI 的 JNI 动态库（直接上传 .so）
+# - 构建 Windows x64 / ARM64 与 Linux x86_64 / ARM64 独立可执行文件便携包
+# - 汇总所有产物生成 SHA256SUMS
+# - 从 CHANGELOG.md 读取对应版本说明，并自动追加“文件链接 / target / SHA-256”发布文件表
 on:
   workflow_dispatch:
   push:
@@ -10,8 +13,12 @@ on:
 permissions:
   contents: write
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   jnilibs:
+    name: Android JNI (.so)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,13 +30,123 @@ jobs:
         with:
           tool: cargo-ndk
       - run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o jniLibs build --release --lib
-      - name: 整理发布文件
+      - name: 整理 Android 产物
         run: |
-          mkdir dist
+          mkdir -p dist
           for abi in arm64-v8a armeabi-v7a x86_64; do
             cp "jniLibs/$abi/libneteasy_backend.so" "dist/libneteasy_backend-$abi.so"
           done
-          (cd dist && sha256sum *.so > SHA256SUMS && cat SHA256SUMS)
+          ls -lh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-jni
+          path: dist/*.so
+          if-no-files-found: error
+
+  native:
+    name: Native (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: neteasy-backend-x86_64-unknown-linux-gnu.tar.gz
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            archive: neteasy-backend-aarch64-unknown-linux-gnu.tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: neteasy-backend-x86_64-pc-windows-msvc.zip
+          - os: windows-latest
+            target: aarch64-pc-windows-msvc
+            archive: neteasy-backend-aarch64-pc-windows-msvc.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: 安装 Linux ARM64 交叉编译工具链
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu qemu-user
+      - name: 构建可执行文件
+        if: matrix.target != 'aarch64-unknown-linux-gnu'
+        run: cargo build --release --locked --bin neteasy-backend --target ${{ matrix.target }}
+      - name: 构建 Linux ARM64 可执行文件
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
+          AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
+        run: cargo build --release --locked --bin neteasy-backend --target ${{ matrix.target }}
+      - name: 校验可执行文件可启动（Linux x86_64）
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: ./target/${{ matrix.target }}/release/neteasy-backend --help > /dev/null
+      - name: 校验可执行文件可启动（Linux ARM64）
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: qemu-aarch64 -L /usr/aarch64-linux-gnu ./target/${{ matrix.target }}/release/neteasy-backend --help > /dev/null
+      - name: 校验可执行文件可启动（Windows x64）
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        shell: pwsh
+        run: |
+          & "target/${{ matrix.target }}/release/neteasy-backend.exe" --help | Out-Null
+      - name: 打包 Linux 便携版
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist package
+          cp "target/${{ matrix.target }}/release/neteasy-backend" package/
+          cp README.md LICENSE NOTICE package/
+          tar -czf "dist/${{ matrix.archive }}" -C package .
+          ls -lh "dist/${{ matrix.archive }}"
+      - name: 打包 Windows 便携版
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package, dist | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/neteasy-backend.exe" package/
+          Copy-Item README.md, LICENSE, NOTICE package/
+          Compress-Archive -Path "package/*" -DestinationPath "dist/${{ matrix.archive }}" -Force
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/${{ matrix.archive }}
+          if-no-files-found: error
+
+  publish:
+    name: 发布 GitHub Release
+    needs: [jnilibs, native]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: 生成 SHA256SUMS
+        run: |
+          cd dist
+          find . -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
+          cat SHA256SUMS
+      - name: 从 CHANGELOG 生成 Release 说明
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_REPO: ${{ github.repository }}
+        run: |
+          python3 scripts/render_release_notes.py \
+            --tag "$RELEASE_TAG" \
+            --repo "$RELEASE_REPO" \
+            --changelog CHANGELOG.md \
+            --dist dist \
+            --output release_notes.md
+          cat release_notes.md
       - uses: softprops/action-gh-release@v2
         with:
+          body_path: release_notes.md
           files: dist/*
+          fail_on_unmatched_files: true
