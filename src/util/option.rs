@@ -56,24 +56,104 @@ pub fn create_option_with(query: &Query, crypto: &str, endpoint_mode: &str) -> O
     Options {
         crypto,
         cookie,
-        ua: query.get("ua").unwrap_or("").to_string(),
-        real_ip: query.get("realIP").unwrap_or("").to_string(),
+        ua: query.truthy("ua").unwrap_or("").to_string(),
+        real_ip: query.truthy("realIP").unwrap_or("").to_string(),
         ip: query.ip.clone(),
         random_cn_ip: Some(random_cn_ip),
         e_r: query.truthy("e_r").map(|s| Value::String(s.to_string())),
-        domain: query.get("domain").unwrap_or("").to_string(),
+        domain: query.truthy("domain").unwrap_or("").to_string(),
+        // resolveMode: undefined/null/'' 使用端点默认值，其余值按 String 转换后校验
         anticheat: query
-            .get("anticheat")
-            .filter(|v| !v.is_empty())
-            .unwrap_or(endpoint_mode)
-            .to_string(),
-        check_token: query.get("checkToken").unwrap_or("").to_string(),
+            .option_string("anticheat")
+            .unwrap_or_else(|| endpoint_mode.to_string()),
+        // 上游 fixed 模式要求原始 query.checkToken 是非空字符串（JSON number/bool/null 都不行）
+        check_token: query.strict_string("checkToken").unwrap_or("").to_string(),
         headers: query.headers.clone(),
         timeout_ms: query
             .get("timeout")
             .and_then(|t| t.parse().ok())
             .unwrap_or(0),
         neapi_retried: false,
-        proxy: query.get("proxy").unwrap_or("").to_string(),
+        proxy: query.truthy("proxy").unwrap_or("").to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::util::index::js_string;
+    use serde_json::json;
+
+    fn raw_query(key: &str, value: Value) -> Query {
+        let mut q = Query::default();
+        q.params.insert(key.into(), js_string(&value));
+        q.raw_body.insert(key.into(), value);
+        q
+    }
+
+    #[test]
+    fn anticheat_mode_matches_resolve_mode() {
+        for (raw, want) in [
+            (json!(null), "android"),
+            (json!(""), "android"),
+            (json!("web"), "web"),
+            (json!("fixed"), "fixed"),
+            (json!(0), "0"),
+            (json!(false), "false"),
+            (json!("none"), "none"),
+        ] {
+            let q = raw_query("anticheat", raw.clone());
+            let o = create_option_with(&q, "eapi", "android");
+            assert_eq!(o.anticheat, want, "anticheat={raw}");
+        }
+        let q = Query::default();
+        assert_eq!(
+            create_option_with(&q, "eapi", "android").anticheat,
+            "android"
+        );
+    }
+
+    #[test]
+    fn check_token_requires_original_string_type() {
+        for (raw, want) in [
+            (json!("tok"), "tok"),
+            (json!(""), ""),
+            (json!(123), ""),
+            (json!(true), ""),
+            (json!(false), ""),
+            (json!(null), ""),
+            (json!({}), ""),
+        ] {
+            let q = raw_query("checkToken", raw.clone());
+            let o = create_option_with(&q, "eapi", "android");
+            assert_eq!(o.check_token, want, "checkToken={raw}");
+        }
+        let mut q = Query::default();
+        q.params.insert("checkToken".into(), "paramtok".into());
+        assert_eq!(
+            create_option_with(&q, "eapi", "android").check_token,
+            "paramtok"
+        );
+    }
+
+    #[tokio::test]
+    async fn fixed_requires_nonempty_string_check_token() {
+        let q = raw_query("anticheat", json!("fixed"));
+        let q = {
+            let mut raw = Query {
+                raw_body: q.raw_body,
+                params: q.params,
+                ..Default::default()
+            };
+            raw.raw_body.insert("checkToken".into(), json!(123));
+            raw.params.insert("checkToken".into(), "123".into());
+            raw
+        };
+        let o = create_option_with(&q, "eapi", "android");
+        let err = crate::util::anticheat::get_token(&o.anticheat, &o.check_token)
+            .await
+            .unwrap_err();
+        assert_eq!(err.status, 400);
+        assert_eq!(err.body["msg"], "anticheat=fixed requires checkToken");
     }
 }

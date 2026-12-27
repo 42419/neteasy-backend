@@ -197,12 +197,38 @@ pub fn now_ms() -> u128 {
         .unwrap_or(0)
 }
 
-/// 等价于 JS 的 `String(value)`，用于请求体里出现的标量值。
+/// 等价于 JS 的 `String(value)`，用于请求体里出现的任意值。
 pub fn js_string(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Null => "null".into(),
-        other => other.to_string(),
+        Value::Bool(b) => if *b { "true" } else { "false" }.into(),
+        Value::Number(n) => n.to_string(),
+        Value::Array(a) => a
+            .iter()
+            .map(|x| {
+                // Array.prototype.join 会把 null/undefined 元素当作空字符串
+                if x.is_null() {
+                    String::new()
+                } else {
+                    js_string(x)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        Value::Object(_) => "[object Object]".into(),
+    }
+}
+
+/// JS 宽松相等 `value == n`（仅覆盖 JSON 能表示的原始值/数组/普通对象）。
+pub fn js_loose_eq_number(v: &Value, n: f64) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => (if *b { 1.0 } else { 0.0 }) == n,
+        Value::Number(x) => x.as_f64().map(|f| f == n).unwrap_or(false),
+        Value::String(s) => js_number_from_str(s) == n,
+        Value::Array(_) => js_number_from_str(&js_string(v)) == n,
+        Value::Object(_) => false,
     }
 }
 
@@ -358,6 +384,58 @@ impl Query {
         self.get(key).map(|s| Value::String(s.to_string()))
     }
 
+    /// 保留 JSON body 原生类型的 `query.key`；即使值为 `null` 也视为“已定义”。
+    pub fn value(&self, key: &str) -> Option<Value> {
+        if let Some(v) = self.raw_body.get(key) {
+            return Some(v.clone());
+        }
+        self.get(key).map(|s| Value::String(s.to_string()))
+    }
+
+    /// 对应 JS 真值语义的 `query.key` 原生值（假值/缺失时返回 None）。
+    pub fn truthy_value(&self, key: &str) -> Option<Value> {
+        if let Some(v) = self.raw_body.get(key) {
+            return js_value_truthy(v).then(|| v.clone());
+        }
+        self.get(key)
+            .filter(|s| !s.is_empty())
+            .map(|s| Value::String(s.to_string()))
+    }
+
+    /// 对应 JS `typeof query.key === 'string'` 的字符串读取（非字符串 JSON 值返回 None）。
+    pub fn strict_string(&self, key: &str) -> Option<&str> {
+        if let Some(v) = self.raw_body.get(key) {
+            return match v {
+                Value::String(s) => Some(s.as_str()),
+                _ => None,
+            };
+        }
+        self.get(key)
+    }
+
+    /// 对应 JS `query.key` 按字符串使用时的语义：
+    /// `undefined`/`null`/`''` 返回 None，其余值按 `String(value)` 转换。
+    pub fn option_string(&self, key: &str) -> Option<String> {
+        if let Some(v) = self.raw_body.get(key) {
+            return match v {
+                Value::Null => None,
+                Value::String(s) if s.is_empty() => None,
+                other => Some(js_string(other)),
+            };
+        }
+        self.get(key).filter(|s| !s.is_empty()).map(str::to_string)
+    }
+
+    /// 对应 JS `query.key == n`（宽松相等，保留 JSON body 原生类型）。
+    pub fn js_loose_eq_int(&self, key: &str, n: f64) -> bool {
+        if let Some(v) = self.raw_body.get(key) {
+            return js_loose_eq_number(v, n);
+        }
+        self.get(key)
+            .map(|s| js_number_from_str(s) == n)
+            .unwrap_or(false)
+    }
+
     /// 对应 `query.key || default`
     pub fn or(&self, key: &str, default: Value) -> Value {
         if let Some(v) = self.raw_body.get(key) {
@@ -424,6 +502,56 @@ pub fn strip_null(v: Value) -> Value {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn js_string_matches_js_to_string_for_json_values() {
+        assert_eq!(js_string(&json!(null)), "null");
+        assert_eq!(js_string(&json!(true)), "true");
+        assert_eq!(js_string(&json!(false)), "false");
+        assert_eq!(js_string(&json!(12)), "12");
+        assert_eq!(js_string(&json!("x")), "x");
+        assert_eq!(
+            js_string(&json!([1, "a", null, [true, null], {"k": 1}])),
+            "1,a,,true,,[object Object]"
+        );
+        assert_eq!(js_string(&json!({"a": 1})), "[object Object]");
+    }
+
+    #[test]
+    fn js_loose_eq_number_handles_strings_arrays_and_booleans() {
+        assert!(js_loose_eq_number(&json!(1), 1.0));
+        assert!(js_loose_eq_number(&json!("01"), 1.0));
+        assert!(js_loose_eq_number(&json!("1.0"), 1.0));
+        assert!(js_loose_eq_number(&json!("+1"), 1.0));
+        assert!(js_loose_eq_number(&json!("1e0"), 1.0));
+        assert!(js_loose_eq_number(&json!(true), 1.0));
+        assert!(js_loose_eq_number(&json!([1]), 1.0));
+        assert!(js_loose_eq_number(&json!(["1"]), 1.0));
+        assert!(!js_loose_eq_number(&json!(null), 1.0));
+        assert!(!js_loose_eq_number(&json!(false), 1.0));
+        assert!(!js_loose_eq_number(&json!("true"), 1.0));
+        assert!(!js_loose_eq_number(&json!({"a": 1}), 1.0));
+    }
+
+    #[test]
+    fn query_preserves_json_raw_values_and_truthiness() {
+        let mut q = Query::default();
+        q.raw_body.insert("obj".into(), json!({"a": 1}));
+        q.raw_body.insert("nul".into(), Value::Null);
+        q.params.insert("obj".into(), "[object Object]".into());
+        q.params.insert("nul".into(), "null".into());
+        q.params.insert("str".into(), "01".into());
+        assert_eq!(q.value("obj"), Some(json!({"a": 1})));
+        assert_eq!(q.value("nul"), Some(Value::Null));
+        assert_eq!(q.truthy_value("nul"), None);
+        assert_eq!(q.truthy_value("obj"), Some(json!({"a": 1})));
+        assert_eq!(q.strict_string("nul"), None);
+        assert_eq!(q.strict_string("str"), Some("01"));
+        assert_eq!(q.option_string("nul"), None);
+        assert!(q.js_loose_eq_int("str", 1.0));
+        q.raw_body.insert("t".into(), json!(true));
+        assert!(q.js_loose_eq_int("t", 1.0));
+    }
 
     #[test]
     fn cookie_roundtrip_keeps_equals_in_value() {

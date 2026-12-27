@@ -216,6 +216,7 @@ impl Request {
             .tcp_nodelay(true)
             .pool_idle_timeout(Duration::from_secs(90))
             .timeout(Duration::from_secs(30))
+            .no_proxy()
             .build()
             .expect("http client");
         let (ready, _) = watch::channel(cached);
@@ -462,7 +463,8 @@ impl Request {
             "xeapi" => {
                 let pk = self
                     .xeapi_public_key()
-                    .ok_or_else(|| Answer::error(500, "xeapi public key is missing"))?;
+                    // 上游在 Promise executor 内抛 Error → reject 后没有 body → server 返回 404
+                    .ok_or_else(|| Answer::new(404, Value::Null, vec![]))?;
                 let get = |k: &str| cookie.get(k).cloned().unwrap_or_default();
                 let is_android = get("os") == "android";
                 let xos = "android".to_string();
@@ -706,7 +708,11 @@ impl Request {
                     url = format!("{}{}", domain_or(API_DOMAIN), uri);
                 }
             }
-            other => return Err(Answer::error(400, format!("Unknown Crypto: {other}"))),
+            other => {
+                // 上游 default 分支只打印日志、url 保持 undefined，axios 抛 Invalid URL → 502
+                log::warn!("[ERR] Unknown Crypto: {other}");
+                return Err(Answer::error(502, "Invalid URL"));
+            }
         }
         let nmtid_probe = {
             let st = self.inner.state.read().unwrap();
@@ -1122,7 +1128,27 @@ mod tests {
                 },
             )
             .unwrap_err();
-        assert_eq!(err.status, 500);
+        // 上游抛错后无 body，server catch 统一返回 404 Not Found
+        assert_eq!(err.status, 404);
+        assert!(err.body.is_null());
+    }
+
+    #[test]
+    fn unknown_crypto_matches_upstream_502_invalid_url() {
+        let r = req();
+        let err = r
+            .prepare(
+                "/api/search/hot/detail",
+                data(json!({})),
+                &Options {
+                    crypto: "bogus".into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+        assert_eq!(err.status, 502);
+        assert_eq!(err.body["code"], 502);
+        assert_eq!(err.body["msg"], "Invalid URL");
     }
 
     #[test]

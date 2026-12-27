@@ -5,9 +5,7 @@
 //!（见 `CACHEABLE_ROUTES`，不是上游的全量两分钟；服务只监听本机回环地址，仅供 App 使用）。
 
 use crate::module::{registry, ModuleFn};
-use crate::util::index::{
-    cookie_to_json, decode_uri_component, has_cookie, js_string, Cookie, Query,
-};
+use crate::util::index::{cookie_to_json, decode_uri_component, js_string, Cookie, Query};
 use crate::util::request::{Answer, Request};
 use axum::{
     body::{to_bytes, Body},
@@ -204,7 +202,8 @@ fn json_response(status: u16, body: &Value, cookies: &[String]) -> Response {
     // 空字符串即空响应体。对象/数组/数字等仍走 JSON 序列化。
     let (bytes, content_type) = match body {
         Value::String(s) if s.is_empty() => (String::new(), "application/json; charset=utf-8"),
-        Value::String(s) => (s.clone(), "text/html; charset=utf-8"),
+        // 上游统一设置了 JSON Content-Type，res.send(string) 也保留 application/json
+        Value::String(s) => (s.clone(), "application/json; charset=utf-8"),
         other => (other.to_string(), "application/json; charset=utf-8"),
     };
     let mut res = Response::new(Body::from(bytes));
@@ -312,12 +311,57 @@ fn request_cookies(req: &HttpRequest) -> Cookie {
     let mut c = Cookie::new();
     for h in req.headers().get_all(header::COOKIE) {
         if let Ok(s) = h.to_str() {
-            for (k, v) in cookie_to_json(s) {
-                c.insert(k, decode_uri_component(&v));
+            // 与上游 server.js 的 Cookie Parser 保持一致：
+            // crack < 1 或 crack == pair.length - 1 的片段直接忽略，解码后再 trim。
+            for pair in s.split(';') {
+                let Some(crack) = pair.find('=') else {
+                    continue;
+                };
+                if crack < 1 || crack == pair.len() - 1 {
+                    continue;
+                }
+                let key = decode_uri_component(&pair[..crack]).trim().to_string();
+                let value = decode_uri_component(&pair[crack + 1..]).trim().to_string();
+                c.insert(key, value);
             }
         }
     }
     c
+}
+
+/// 对应上游对 `req.body.cookie` / `req.query.cookie` 的处理：
+/// 字符串先 `decodeURIComponent` 再 `cookieToJson`，JSON 对象/数组保留原生键值。
+fn cookie_from_js_value(v: &Value) -> Option<Cookie> {
+    let mut cookie = Cookie::new();
+    match v {
+        Value::String(s) => {
+            cookie = cookie_to_json(&decode_uri_component(s));
+        }
+        Value::Object(m) => {
+            for (k, val) in m {
+                cookie.insert(k.clone(), js_string(val));
+            }
+        }
+        Value::Array(a) => {
+            for (i, val) in a.iter().enumerate() {
+                cookie.insert(i.to_string(), js_string(val));
+            }
+        }
+        _ => {}
+    }
+    // 对应 hasCookie：非空对象（字符串已转成对象）才算有 cookie
+    (!cookie.is_empty()).then_some(cookie)
+}
+
+fn resolve_cookie(
+    body_cookie: Option<&Value>,
+    query_cookie: Option<&Value>,
+    header_cookie: Cookie,
+) -> Cookie {
+    body_cookie
+        .and_then(cookie_from_js_value)
+        .or_else(|| query_cookie.and_then(cookie_from_js_value))
+        .unwrap_or(header_cookie)
 }
 
 async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
@@ -382,11 +426,18 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
     let max_body = if is_multipart {
         512 * 1024 * 1024
     } else {
-        2 * 1024 * 1024
+        500 * 1024 * 1024
     };
-    let bytes = to_bytes(req.into_body(), max_body)
-        .await
-        .unwrap_or_default();
+    let bytes = match to_bytes(req.into_body(), max_body).await {
+        Ok(bytes) => bytes,
+        Err(_) => {
+            return json_response(
+                413,
+                &json!({ "code": 413, "msg": "Payload Too Large" }),
+                &[],
+            );
+        }
+    };
     let body_text = if is_multipart {
         String::new()
     } else {
@@ -398,19 +449,30 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
     let mut headers_obj = indexmap::IndexMap::<String, String>::new();
     let mut raw_body = indexmap::IndexMap::<String, Value>::new();
     let mut files = indexmap::IndexMap::<String, crate::util::index::UploadFile>::new();
+    let mut query_cookie_value: Option<Value> = None;
     for (k, v) in parse_pairs(&query_str) {
+        if k == "cookie" {
+            query_cookie_value = Some(Value::String(v.clone()));
+        }
         params.insert(k, v);
     }
+    let mut body_cookie_value: Option<Value> = None;
     if is_multipart {
         if let Some(b) = boundary.as_deref() {
             let (fields, parsed_files) = parse_multipart(&bytes, b);
             for (k, v) in fields {
+                if k == "cookie" {
+                    body_cookie_value = Some(Value::String(v.clone()));
+                }
                 params.insert(k, v);
             }
             files = parsed_files;
         }
     } else if is_form {
         for (k, v) in parse_pairs(&body_text) {
+            if k == "cookie" {
+                body_cookie_value = Some(Value::String(v.clone()));
+            }
             params.insert(k, v);
         }
     } else if is_json {
@@ -419,6 +481,9 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
             if let Value::Object(m) = parsed_body {
                 for (k, v) in m {
                     raw_body.insert(k.clone(), v.clone());
+                    if k == "cookie" {
+                        body_cookie_value = Some(v.clone());
+                    }
                     if k == "headers" {
                         if let Value::Object(hm) = &v {
                             for (hk, hv) in hm {
@@ -455,15 +520,14 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
             }
         }
     }
-    // cookie 的取值顺序：先取 body/query 里的 `cookie` 参数，没有再取请求的 Cookie 头
-    let cookie_param = params.shift_remove("cookie");
-    let mut cookie = Cookie::new();
-    if let Some(c) = cookie_param.filter(|c| !c.is_empty()) {
-        cookie = cookie_to_json(&decode_uri_component(&c));
-    }
-    if !has_cookie(&cookie) {
-        cookie = cookies_from_header;
-    }
+    // 对应上游优先级：fileCookie > bodyCookie > queryCookie > req.cookies
+    // （空字符串/空对象都视为无效，继续回退下一级）
+    params.shift_remove("cookie");
+    let cookie = resolve_cookie(
+        body_cookie_value.as_ref(),
+        query_cookie_value.as_ref(),
+        cookies_from_header,
+    );
     let no_cookie = match raw_body.get("noCookie") {
         Some(Value::Null) | Some(Value::Bool(false)) => false,
         Some(Value::Number(n)) if n.as_f64() == Some(0.0) => false,
@@ -726,6 +790,56 @@ mod tests {
             c.get(&format!("k{}", CACHE_MAX_ENTRIES + 19)).is_some(),
             "最新的应当还在"
         );
+    }
+
+    #[test]
+    fn json_body_cookie_object_is_preserved() {
+        let body = json!({ "cookie": { "MUSIC_U": "tok123", "n": 1, "b": false, "z": null } });
+        let cookie = resolve_cookie(Some(&body["cookie"]), None, Cookie::new());
+        assert_eq!(cookie.get("MUSIC_U").unwrap(), "tok123");
+        assert_eq!(cookie.get("n").unwrap(), "1");
+        assert_eq!(cookie.get("b").unwrap(), "false");
+        assert_eq!(cookie.get("z").unwrap(), "null");
+    }
+
+    #[test]
+    fn empty_body_cookie_falls_back_to_query_cookie() {
+        let body = Value::String(String::new());
+        let query = Value::String("MUSIC_U%3Dqok".into());
+        let mut header = Cookie::new();
+        header.insert("MUSIC_U".into(), "hdr".into());
+        let cookie = resolve_cookie(Some(&body), Some(&query), header);
+        assert_eq!(cookie.get("MUSIC_U").unwrap(), "qok");
+
+        // body 里真实的 cookie 优先于 query
+        let body = Value::String("MUSIC_U%3Dbody".into());
+        let cookie = resolve_cookie(
+            Some(&body),
+            Some(&Value::String("MUSIC_U%3Dqok".into())),
+            Cookie::new(),
+        );
+        assert_eq!(cookie.get("MUSIC_U").unwrap(), "body");
+
+        // 空对象/空字符串都继续回退
+        let cookie = resolve_cookie(
+            Some(&json!({})),
+            Some(&Value::String(String::new())),
+            Cookie::new(),
+        );
+        assert!(cookie.is_empty());
+    }
+
+    #[test]
+    fn cookie_header_parser_matches_express_cookie_parser() {
+        let req = axum::http::Request::builder()
+            .header(header::COOKIE, "MUSIC_U=a%20b==; empty=;=bad; x=%E4%B8%AD ")
+            .body(Body::empty())
+            .unwrap();
+        let cookie = request_cookies(&req);
+        assert_eq!(cookie.get("MUSIC_U").unwrap(), "a b==");
+        assert_eq!(cookie.get("x").unwrap(), "中");
+        assert!(!cookie.contains_key("empty"));
+        assert!(!cookie.contains_key(""));
     }
 
     #[test]
