@@ -6,12 +6,6 @@
 
 ## [Unreleased]
 
-### 新增
-
-- Release 工作流新增 Windows x64 / ARM64 与 Linux x86_64 / ARM64 便携版构建产物。
-- Release 说明自动根据本文件与发布产物生成，附带每个文件的平台说明与 SHA-256 表格。
-- 新增 `CHANGELOG.md`。
-
 ## [1.0.0] - 2026-12-27
 
 首个 1.0.0 正式版本。
@@ -23,6 +17,9 @@
 - 同时提供独立 HTTP 服务与 Android JNI 动态库（arm64-v8a / armeabi-v7a / x86_64）。
 - 真实账号实测覆盖歌单、评论写接口、云盘上传与封面 multipart 上传。
 - 重写中文 README，移除英文版本。
+- Release 工作流新增 Windows x64 / ARM64 与 Linux x86_64 / ARM64 便携版构建产物。
+- Release 说明自动根据本文件与发布产物生成，附带每个文件的平台说明与 SHA-256 表格。
+- 新增 `CHANGELOG.md`。
 
 ### 修复
 
