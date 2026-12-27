@@ -212,6 +212,241 @@ fn escape_html(s: &str) -> String {
     out
 }
 
+/// 对应 npm `encodeurl`：保留合法的 `%XX` 和 URI 保留字符，其余字符按 encodeURI 规则编码。
+fn encode_url(url: &str) -> String {
+    fn is_hex(b: u8) -> bool {
+        b.is_ascii_hexdigit()
+    }
+    fn push_pct(out: &mut String, b: u8) {
+        const HEX: &[u8; 16] = b"0123456789ABCDEF";
+        out.push('%');
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    let mut out = String::with_capacity(url.len());
+    let bytes = url.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'%' && i + 2 < bytes.len() && is_hex(bytes[i + 1]) && is_hex(bytes[i + 2]) {
+            out.push('%');
+            out.push(bytes[i + 1] as char);
+            out.push(bytes[i + 2] as char);
+            i += 3;
+            continue;
+        }
+        if b.is_ascii() {
+            let keep = b.is_ascii_alphanumeric()
+                || matches!(
+                    b,
+                    b'-' | b'_'
+                        | b'.'
+                        | b'!'
+                        | b'~'
+                        | b'*'
+                        | b'\''
+                        | b'('
+                        | b')'
+                        | b';'
+                        | b','
+                        | b'/'
+                        | b'?'
+                        | b':'
+                        | b'@'
+                        | b'&'
+                        | b'='
+                        | b'+'
+                        | b'$'
+                        | b'#'
+                        | b'['
+                        | b']'
+                        | b'^'
+                        | b'\\'
+                        | b'|'
+                );
+            if keep {
+                out.push(b as char);
+            } else {
+                push_pct(&mut out, b);
+            }
+            i += 1;
+        } else {
+            let ch = url[i..].chars().next().unwrap();
+            for ub in ch.to_string().as_bytes() {
+                push_pct(&mut out, *ub);
+            }
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RedirectFormat {
+    Text,
+    Html,
+    Default,
+}
+
+/// 模拟 Express `res.format({ text, html, default })` 的 Accept 协商（`negotiator` 媒体类型优先级）。
+fn redirect_format(accept: Option<&str>) -> RedirectFormat {
+    struct Spec {
+        q: f64,
+        s: u8,
+        o: usize,
+    }
+    fn offers_media(range: &str, offer: &str) -> Option<Spec> {
+        let mut parts = range.split(';');
+        let media = parts.next()?.trim();
+        let (rtype, rsub) = media.split_once('/')?;
+        let (rtype, rsub) = (
+            rtype.trim().to_ascii_lowercase(),
+            rsub.trim().to_ascii_lowercase(),
+        );
+        let (otype, osub) = offer.split_once('/').unwrap();
+        let mut s = 0u8;
+        if rtype == otype {
+            s |= 4;
+        } else if rtype != "*" {
+            return None;
+        }
+        if rsub == osub {
+            s |= 2;
+        } else if rsub != "*" {
+            return None;
+        }
+        let mut q = 1.0f64;
+        let mut has_params = false;
+        let mut params_match = true;
+        for param in parts {
+            let Some((k, v)) = param.split_once('=') else {
+                continue;
+            };
+            let k = k.trim().to_ascii_lowercase();
+            let v = v.trim().trim_matches('"');
+            if k == "q" {
+                q = v.parse::<f64>().unwrap_or(f64::NAN);
+            } else {
+                has_params = true;
+                // 提供的两个媒体类型没有额外参数，只可能匹配通配参数
+                if v != "*" {
+                    params_match = false;
+                }
+            }
+        }
+        if has_params {
+            if !params_match {
+                return None;
+            }
+            s |= 1;
+        }
+        Some(Spec { q, s, o: 0 })
+    }
+
+    let Some(accept) = accept.filter(|a| !a.trim().is_empty()) else {
+        return RedirectFormat::Text;
+    };
+    let ranges: Vec<&str> = accept.split(',').collect();
+    let offers = [
+        ("text/plain", RedirectFormat::Text),
+        ("text/html", RedirectFormat::Html),
+    ];
+    let mut best: Option<(f64, u8, usize, usize, RedirectFormat)> = None;
+    for (index, (offer, fmt)) in offers.iter().enumerate() {
+        let mut chosen: Option<Spec> = None;
+        for (range_index, range) in ranges.iter().enumerate() {
+            let Some(mut spec) = offers_media(range, offer) else {
+                continue;
+            };
+            spec.o = range_index;
+            let better = match &chosen {
+                None => true,
+                Some(cur) => {
+                    (spec.s > cur.s)
+                        || (spec.s == cur.s && spec.q > cur.q)
+                        || (spec.s == cur.s && spec.q == cur.q && spec.o > cur.o)
+                }
+            };
+            if better {
+                chosen = Some(spec);
+            }
+        }
+        let Some(spec) = chosen else { continue };
+        if spec.q.is_nan() || spec.q <= 0.0 {
+            continue;
+        }
+        let candidate = (spec.q, spec.s, spec.o, index, *fmt);
+        let better = match best {
+            None => true,
+            Some(cur) => {
+                candidate.0 > cur.0
+                    || (candidate.0 == cur.0 && candidate.1 > cur.1)
+                    || (candidate.0 == cur.0 && candidate.1 == cur.1 && candidate.2 < cur.2)
+                    || (candidate.0 == cur.0
+                        && candidate.1 == cur.1
+                        && candidate.2 == cur.2
+                        && candidate.3 < cur.3)
+            }
+        };
+        if better {
+            best = Some(candidate);
+        }
+    }
+    best.map(|(_, _, _, _, f)| f)
+        .unwrap_or(RedirectFormat::Default)
+}
+
+/// 对应 Express `res.redirect(status, url)`：Location 经 encodeUrl；按 Accept 返回文本 / HTML / 空 body。
+fn redirect_response(
+    status: u16,
+    url: &str,
+    accept: Option<&str>,
+    head_only: bool,
+    no_cookie: bool,
+    cookies: &[String],
+) -> Response {
+    let status_code = StatusCode::from_u16(status).unwrap_or(StatusCode::FOUND);
+    let phrase = status_code.canonical_reason().unwrap_or("Found");
+    let encoded = encode_url(url);
+    let (content_type, body) = match redirect_format(accept) {
+        RedirectFormat::Text => (
+            Some("text/plain; charset=utf-8"),
+            format!("{phrase}. Redirecting to {encoded}"),
+        ),
+        RedirectFormat::Html => (
+            Some("text/html; charset=utf-8"),
+            format!(
+                "<!DOCTYPE html><head><title>{phrase}</title></head><body><p>{phrase}. Redirecting to {}</p></body>",
+                escape_html(&encoded)
+            ),
+        ),
+        RedirectFormat::Default => (None, String::new()),
+    };
+    let content_len = body.len();
+    let mut res = Response::new(Body::from(if head_only { String::new() } else { body }));
+    *res.status_mut() = status_code;
+    res.headers_mut()
+        .insert(header::VARY, HeaderValue::from_static("Accept"));
+    if let Some(ct) = content_type {
+        res.headers_mut()
+            .insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
+    }
+    if let Ok(v) = HeaderValue::from_str(&content_len.to_string()) {
+        res.headers_mut().insert(header::CONTENT_LENGTH, v);
+    }
+    if let Ok(v) = HeaderValue::from_str(&encoded) {
+        res.headers_mut().insert(header::LOCATION, v);
+    }
+    if !no_cookie {
+        for c in cookies {
+            if let Ok(v) = HeaderValue::from_str(c) {
+                res.headers_mut().append(header::SET_COOKIE, v);
+            }
+        }
+    }
+    res
+}
+
 /// Express `finalhandler` 的默认 HTML 错误页（未知路由 / body 超限）。
 fn finalhandler_response(head_only: bool, status: u16, message: &str) -> Response {
     let body = format!(
@@ -398,14 +633,17 @@ fn cookie_from_js_value(v: &Value) -> Option<Cookie> {
 fn file_cookie(
     files: &indexmap::IndexMap<String, crate::util::index::UploadFile>,
 ) -> Option<Cookie> {
-    // 对应上游 `req.files.cookie`：express-fileupload 的文件对象按自身可枚举键作为 cookie。
+    // 对应上游 `req.files.cookie`：express-fileupload 文件对象的可枚举键是
+    // name/data/size/encoding/tempFilePath/truncated/mimetype/md5/mv。
+    // 这里对齐其中的静态元数据键；tempFilePath 和 mv 函数属于运行时字段，不包含。
     let f = files.get("cookie")?;
     let mut c = Cookie::new();
-    c.insert("fieldname".into(), "cookie".into());
-    c.insert("originalname".into(), f.name.clone());
-    c.insert("encoding".into(), "7bit".into());
-    c.insert("mimetype".into(), f.mimetype.clone());
+    c.insert("name".into(), f.name.clone());
+    c.insert("data".into(), String::from_utf8_lossy(&f.data).into_owned());
     c.insert("size".into(), f.size.to_string());
+    c.insert("encoding".into(), "7bit".into());
+    c.insert("truncated".into(), "false".into());
+    c.insert("mimetype".into(), f.mimetype.clone());
     c.insert("md5".into(), f.md5.clone());
     Some(c)
 }
@@ -443,16 +681,18 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
         .or_else(|| app.routes_ci.get(&path.to_lowercase()))
         .copied()
     else {
-        let resource = req
-            .uri()
-            .path_and_query()
-            .map(|pq| pq.as_str())
-            .unwrap_or("/");
-        let message = format!("Cannot {} {}", req.method(), resource);
+        // finalhandler 的 getResourceName 取 original url 的 pathname（不含 query），再经 encodeUrl。
+        let resource = req.uri().path();
+        let message = format!("Cannot {} {}", req.method(), encode_url(resource));
         return finalhandler_response(req.method() == Method::HEAD, 404, &message);
     };
 
     let method = req.method().clone();
+    let accept_header = req
+        .headers()
+        .get(header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
     let ip = req
         .extensions()
         .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
@@ -538,47 +778,72 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
             params.insert(k, v);
         }
     } else if is_json {
-        if let Ok(mut parsed_body) = serde_json::from_str::<Value>(&body_text) {
+        // express.json() 默认 strict：只接受对象/数组；语法错误或顶层原始值由
+        // Express 默认错误处理器返回 400 HTML 页。
+        if !body_text.trim().is_empty() {
+            let parsed = match serde_json::from_str::<Value>(&body_text) {
+                Ok(v @ Value::Object(_)) | Ok(v @ Value::Array(_)) => Ok(v),
+                Ok(_) => Err("Unexpected token in JSON".to_string()),
+                Err(e) => Err(e.to_string()),
+            };
+            let mut parsed_body = match parsed {
+                Ok(v) => v,
+                Err(msg) => {
+                    return finalhandler_response(
+                        method == Method::HEAD,
+                        400,
+                        &format!("SyntaxError: {msg}"),
+                    );
+                }
+            };
             crate::util::index::js_normalize_json(&mut parsed_body);
-            if let Value::Object(m) = parsed_body {
-                for (k, v) in m {
-                    raw_body.insert(k.clone(), v.clone());
-                    if k == "cookie" {
-                        body_cookie_value = Some(v.clone());
+            let mut entries: Vec<(String, Value)> = Vec::new();
+            match parsed_body {
+                Value::Object(m) => entries.extend(m),
+                Value::Array(items) => {
+                    for (i, v) in items.into_iter().enumerate() {
+                        entries.push((i.to_string(), v));
                     }
-                    if k == "headers" {
-                        if let Value::Object(hm) = &v {
-                            for (hk, hv) in hm {
-                                let joined = match hv {
-                                    Value::String(s) => Some(s.clone()),
-                                    Value::Array(items) => Some(
-                                        items
-                                            .iter()
-                                            .map(|x| {
-                                                if x.is_null() {
-                                                    String::new()
-                                                } else {
-                                                    js_string(x)
-                                                }
-                                            })
-                                            .collect::<Vec<_>>()
-                                            .join(if hk.eq_ignore_ascii_case("cookie") {
-                                                "; "
+                }
+                _ => {}
+            }
+            for (k, v) in entries {
+                raw_body.insert(k.clone(), v.clone());
+                if k == "cookie" {
+                    body_cookie_value = Some(v.clone());
+                }
+                if k == "headers" {
+                    if let Value::Object(hm) = &v {
+                        for (hk, hv) in hm {
+                            let joined = match hv {
+                                Value::String(s) => Some(s.clone()),
+                                Value::Array(items) => Some(
+                                    items
+                                        .iter()
+                                        .map(|x| {
+                                            if x.is_null() {
+                                                String::new()
                                             } else {
-                                                ", "
-                                            }),
-                                    ),
-                                    Value::Number(_) | Value::Bool(_) => Some(js_string(hv)),
-                                    _ => None,
-                                };
-                                if let Some(val) = joined {
-                                    headers_obj.insert(hk.clone(), val);
-                                }
+                                                js_string(x)
+                                            }
+                                        })
+                                        .collect::<Vec<_>>()
+                                        .join(if hk.eq_ignore_ascii_case("cookie") {
+                                            "; "
+                                        } else {
+                                            ", "
+                                        }),
+                                ),
+                                Value::Number(_) | Value::Bool(_) => Some(js_string(hv)),
+                                _ => None,
+                            };
+                            if let Some(val) = joined {
+                                headers_obj.insert(hk.clone(), val);
                             }
                         }
                     }
-                    params.insert(k, js_string(&v));
                 }
+                params.insert(k, js_string(&v));
             }
         }
     }
@@ -622,30 +887,14 @@ async fn handle(State(app): State<Arc<App>>, req: HttpRequest) -> Response {
             // 对应上游 server.js 的 `if (moduleResponse.redirectUrl) res.redirect(status, url)`
             //（目前只有 /song/url/v1/302 使用）。
             if let Some(url) = &answer.redirect_url {
-                let status = StatusCode::from_u16(answer.status).unwrap_or(StatusCode::FOUND);
-                let phrase = status.canonical_reason().unwrap_or("Found");
-                let body = if method == Method::HEAD {
-                    String::new()
-                } else {
-                    format!("{phrase}. Redirecting to {url}")
-                };
-                let mut res = Response::new(Body::from(body));
-                *res.status_mut() = status;
-                res.headers_mut().insert(
-                    header::CONTENT_TYPE,
-                    HeaderValue::from_static("text/plain; charset=utf-8"),
+                return redirect_response(
+                    answer.status,
+                    url,
+                    accept_header.as_deref(),
+                    method == Method::HEAD,
+                    no_cookie,
+                    &answer.cookie,
                 );
-                if let Ok(v) = HeaderValue::from_str(url) {
-                    res.headers_mut().insert(header::LOCATION, v);
-                }
-                if !no_cookie {
-                    for c in &answer.cookie {
-                        if let Ok(v) = HeaderValue::from_str(c) {
-                            res.headers_mut().append(header::SET_COOKIE, v);
-                        }
-                    }
-                }
-                return res;
             }
             if let Some(key) = cache_key {
                 app.cache.put(key, &answer);
@@ -740,7 +989,109 @@ mod tests {
         );
         let bytes = to_bytes(res.into_body(), 1 << 20).await.unwrap();
         let text = String::from_utf8(bytes.to_vec()).unwrap();
-        assert!(text.contains("<pre>Cannot GET /nope?x=1</pre>"), "{text}");
+        assert!(text.contains("<pre>Cannot GET /nope</pre>"), "{text}");
+        assert!(!text.contains("Cannot GET /nope?x=1"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn malformed_json_body_returns_400_html() {
+        let res = app()
+            .oneshot(
+                axum::http::Request::builder()
+                    .method("POST")
+                    .uri("/login/status")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{\"a\":"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status().as_u16(), 400);
+        assert_eq!(
+            res.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/html; charset=utf-8"
+        );
+        let bytes = to_bytes(res.into_body(), 1 << 20).await.unwrap();
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(text.contains("SyntaxError:"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn redirect_matches_express_format_and_encode_url() {
+        let url = "https://e.com/a b中文?x=1&y=%E4%B8%AD%zz";
+        let encoded = "https://e.com/a%20b%E4%B8%AD%E6%96%87?x=1&y=%E4%B8%AD%25zz";
+        assert_eq!(
+            encode_url("https://e.com/a[b]^\\|{}`\"<>"),
+            "https://e.com/a[b]^\\|%7B%7D%60%22%3C%3E"
+        );
+
+        // 无 Accept：text/plain
+        assert_eq!(redirect_format(None), RedirectFormat::Text);
+        assert_eq!(
+            redirect_format(Some("application/json")),
+            RedirectFormat::Default
+        );
+        assert_eq!(redirect_format(Some("text/html")), RedirectFormat::Html);
+        assert_eq!(
+            redirect_format(Some("text/plain;q=0, */*")),
+            RedirectFormat::Html
+        );
+        assert_eq!(
+            redirect_format(Some("text/*;q=0, */*")),
+            RedirectFormat::Default
+        );
+        assert_eq!(
+            redirect_format(Some("text/html;q=0.5, text/*;q=0.5")),
+            RedirectFormat::Html
+        );
+        assert_eq!(
+            redirect_format(Some("text/*;q=0.8, text/html;q=0.8, text/plain;q=0.8")),
+            RedirectFormat::Html
+        );
+        assert_eq!(
+            redirect_format(Some("text/*;q=0.8, text/plain;q=0.8, text/html;q=0.8")),
+            RedirectFormat::Text
+        );
+        assert_eq!(redirect_format(Some("*/*;q=0")), RedirectFormat::Default);
+
+        let res = redirect_response(302, url, None, false, false, &[]);
+        assert_eq!(res.status().as_u16(), 302);
+        assert_eq!(res.headers().get(header::LOCATION).unwrap(), encoded);
+        assert_eq!(res.headers().get(header::VARY).unwrap(), "Accept");
+        assert_eq!(
+            res.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/plain; charset=utf-8"
+        );
+        let text =
+            String::from_utf8(to_bytes(res.into_body(), 1 << 20).await.unwrap().to_vec()).unwrap();
+        assert_eq!(text, format!("Found. Redirecting to {encoded}"));
+
+        // Accept: application/json → 空 body，不设置 Content-Type
+        let res = redirect_response(302, url, Some("application/json"), false, false, &[]);
+        assert_eq!(res.headers().get(header::CONTENT_TYPE), None);
+        assert_eq!(res.headers().get(header::CONTENT_LENGTH).unwrap(), "0");
+        assert!(to_bytes(res.into_body(), 1 << 20).await.unwrap().is_empty());
+
+        // Accept: text/html → Express 5 完整 HTML 片段，且 HTML 转义
+        let res = redirect_response(302, url, Some("text/html"), false, false, &[]);
+        assert_eq!(
+            res.headers().get(header::CONTENT_TYPE).unwrap(),
+            "text/html; charset=utf-8"
+        );
+        let html =
+            String::from_utf8(to_bytes(res.into_body(), 1 << 20).await.unwrap().to_vec()).unwrap();
+        assert_eq!(
+            html,
+            format!(
+                "<!DOCTYPE html><head><title>Found</title></head><body><p>Found. Redirecting to {}</p></body>",
+                encoded.replace('&', "&amp;")
+            )
+        );
+
+        // HEAD：保留 Content-Length，body 为空
+        let res = redirect_response(302, url, Some("text/html"), true, false, &[]);
+        assert_eq!(res.headers().get(header::CONTENT_LENGTH).unwrap(), "152");
+        assert!(to_bytes(res.into_body(), 1 << 20).await.unwrap().is_empty());
     }
 
     #[tokio::test]
@@ -951,8 +1302,18 @@ mod tests {
             Some(&json!("MUSIC_U=query")),
             Cookie::new(),
         );
-        assert_eq!(cookie.get("fieldname").unwrap(), "cookie");
-        assert_eq!(cookie.get("originalname").unwrap(), "x.txt");
+        assert_eq!(cookie.get("name").unwrap(), "x.txt");
+        assert_eq!(cookie.get("data").unwrap(), "abc");
+        assert_eq!(cookie.get("size").unwrap(), "3");
+        assert_eq!(cookie.get("encoding").unwrap(), "7bit");
+        assert_eq!(cookie.get("truncated").unwrap(), "false");
+        assert_eq!(cookie.get("mimetype").unwrap(), "text/plain");
+        assert_eq!(
+            cookie.get("md5").unwrap(),
+            &crate::util::crypto::md5_hex(b"abc")
+        );
+        assert!(!cookie.contains_key("fieldname"));
+        assert!(!cookie.contains_key("originalname"));
         assert!(!cookie.contains_key("MUSIC_U"));
     }
 

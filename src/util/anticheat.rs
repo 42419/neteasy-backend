@@ -694,14 +694,19 @@ pub async fn get_android_dt(force: bool) -> Result<String, String> {
     match claim_inflight(&ANDROID_INFLIGHT) {
         MintRole::Follower(rx) => wait_inflight(rx).await,
         MintRole::Leader(tx) => {
-            let _guard = InflightGuard(&ANDROID_INFLIGHT);
-            let res = mint_android_dt().await;
-            if let Ok(dt) = &res {
-                *cache.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some((dt.clone(), now_ms() as u64));
-            }
-            let _ = tx.send(Some(res.clone()));
-            res
+            // 对应上游共享 Promise：铸造放在独立任务里，首个调用方断开也不会取消，
+            // 等待者仍能拿到结果，成功结果也照常写入缓存。
+            let rx = tx.subscribe();
+            tokio::spawn(async move {
+                let _guard = InflightGuard(&ANDROID_INFLIGHT);
+                let res = mint_android_dt().await;
+                if let Ok(dt) = &res {
+                    *cache.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some((dt.clone(), now_ms() as u64));
+                }
+                let _ = tx.send(Some(res));
+            });
+            wait_inflight(rx).await
         }
     }
 }
@@ -719,14 +724,17 @@ pub async fn get_web_d(force: bool) -> Result<String, String> {
     match claim_inflight(&WEB_INFLIGHT) {
         MintRole::Follower(rx) => wait_inflight(rx).await,
         MintRole::Leader(tx) => {
-            let _guard = InflightGuard(&WEB_INFLIGHT);
-            let res = mint_web_d().await;
-            if let Ok(d) = &res {
-                *cache.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some((d.clone(), now_ms() as u64));
-            }
-            let _ = tx.send(Some(res.clone()));
-            res
+            let rx = tx.subscribe();
+            tokio::spawn(async move {
+                let _guard = InflightGuard(&WEB_INFLIGHT);
+                let res = mint_web_d().await;
+                if let Ok(d) = &res {
+                    *cache.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some((d.clone(), now_ms() as u64));
+                }
+                let _ = tx.send(Some(res));
+            });
+            wait_inflight(rx).await
         }
     }
 }
