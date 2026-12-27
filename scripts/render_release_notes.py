@@ -20,20 +20,20 @@ from pathlib import Path
 # 顺序即 Release 说明表格中的展示顺序；新增或改名发布文件时需同步更新这里。
 ASSET_DESCRIPTIONS: tuple[tuple[str, str], ...] = (
     (
-        "neteasy-backend-x86_64-pc-windows-msvc.zip",
-        "Windows x64 便携版（解压后运行 `neteasy-backend.exe`）",
+        "neteasy-backend-windows-x64.exe",
+        "Windows x64 可执行文件（下载后运行）",
     ),
     (
-        "neteasy-backend-aarch64-pc-windows-msvc.zip",
-        "Windows ARM64 便携版（解压后运行 `neteasy-backend.exe`）",
+        "neteasy-backend-windows-arm64.exe",
+        "Windows ARM64 可执行文件（下载后运行）",
     ),
     (
-        "neteasy-backend-x86_64-unknown-linux-gnu.tar.gz",
-        "Linux x86_64 便携版（glibc，解压后运行 `./neteasy-backend`）",
+        "neteasy-backend-linux-x64",
+        "Linux x64 可执行文件（glibc，下载后 `chmod +x` 并运行）",
     ),
     (
-        "neteasy-backend-aarch64-unknown-linux-gnu.tar.gz",
-        "Linux ARM64 便携版（glibc，解压后运行 `./neteasy-backend`）",
+        "neteasy-backend-linux-arm64",
+        "Linux ARM64 可执行文件（glibc，下载后 `chmod +x` 并运行）",
     ),
     (
         "libneteasy_backend-arm64-v8a.so",
