@@ -16,8 +16,7 @@ pub type ModuleFn = for<'a> fn(Query, &'a Request) -> ModuleFuture<'a>;
 /// 不按「文件名里的 `_` 换成 `/`」的通用规则生成。
 const SPECIAL_ROUTES: &[(&str, &str)] = &[
     ("daily_signin", "/daily_signin"),
-    ("fm_trash", "/fm_trash"),
-    ("personal_fm", "/personal_fm"),
+    // 上游文件名自带连字符，不能按 `_ -> /` 生成路由。
     ("rep_ugc_user_collect_vip", "/rep/ugc/user/collect-vip"),
 ];
 
@@ -1741,7 +1740,10 @@ mod tests {
     fn route_rule_matches_upstream_including_the_special_table() {
         assert_eq!(route_of("song_url_v1"), "/song/url/v1");
         assert_eq!(route_of("daily_signin"), "/daily_signin");
-        assert_eq!(route_of("personal_fm"), "/personal_fm");
+        assert_eq!(
+            route_of("rep_ugc_user_collect_vip"),
+            "/rep/ugc/user/collect-vip"
+        );
         assert_eq!(
             route_of("digitalAlbum_purchased"),
             "/digitalAlbum/purchased"

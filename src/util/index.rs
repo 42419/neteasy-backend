@@ -174,7 +174,7 @@ pub fn js_normalize_json(v: &mut Value) {
     }
 }
 
-/// JS `parseInt(str)` 的常用子集：忽略前导空白，读取可选正负号和连续数字，失败返回 None。
+/// JS `parseInt(str)` 的常用子集：忽略前导空白，读取可选正负号、十六进制或十进制数字前缀，失败返回 None。
 pub fn js_parse_int(s: &str) -> Option<i64> {
     let t = s.trim_start();
     let (sign, rest) = match t.as_bytes().first() {
@@ -182,6 +182,17 @@ pub fn js_parse_int(s: &str) -> Option<i64> {
         Some(b'+') => (1, &t[1..]),
         _ => (1, t),
     };
+    if let Some(hex_body) = rest.strip_prefix("0x").or_else(|| rest.strip_prefix("0X")) {
+        let digits: String = hex_body
+            .chars()
+            .take_while(|c| c.is_ascii_hexdigit())
+            .collect();
+        if !digits.is_empty() {
+            return i64::from_str_radix(&digits, 16).ok().map(|n| n * sign);
+        }
+        // `parseInt("0x")` 没有有效的十六进制数字，退化为读取前导的 `0`。
+        return Some(0);
+    }
     let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
     if digits.is_empty() {
         None
@@ -230,6 +241,29 @@ pub fn js_loose_eq_number(v: &Value, n: f64) -> bool {
         Value::Array(_) => js_number_from_str(&js_string(v)) == n,
         Value::Object(_) => false,
     }
+}
+
+/// JS `Number(value)`（覆盖 JSON 原生类型：`null`/布尔/字符串/数组/普通对象）。
+pub fn js_number_value(v: &Value) -> f64 {
+    match v {
+        Value::Null => 0.0,
+        Value::Bool(b) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Value::String(s) => js_number_from_str(s),
+        Value::Array(_) => js_number_from_str(&js_string(v)),
+        Value::Object(_) => f64::NAN,
+    }
+}
+
+/// JS `JSON.parse(value)`：先按 `String(value)` 做类型转换；解析失败返回 None。
+pub fn js_json_parse_value(v: &Value) -> Option<Value> {
+    serde_json::from_str(&js_string(v)).ok()
 }
 
 pub type Data = Map<String, Value>;
@@ -551,6 +585,37 @@ mod tests {
         assert!(q.js_loose_eq_int("str", 1.0));
         q.raw_body.insert("t".into(), json!(true));
         assert!(q.js_loose_eq_int("t", 1.0));
+    }
+
+    #[test]
+    fn js_parse_int_handles_hex_and_invalid_hex_prefix() {
+        assert_eq!(js_parse_int("0x10"), Some(16));
+        assert_eq!(js_parse_int("  -0X1f!"), Some(-31));
+        assert_eq!(js_parse_int("+0x0"), Some(0));
+        assert_eq!(js_parse_int("0x"), Some(0));
+        assert_eq!(js_parse_int("0xg"), Some(0));
+        assert_eq!(js_parse_int(" 12abc"), Some(12));
+        assert_eq!(js_parse_int("abc"), None);
+    }
+
+    #[test]
+    fn js_number_value_and_json_parse_follow_native_conversions() {
+        assert_eq!(js_number_value(&json!(null)), 0.0);
+        assert_eq!(js_number_value(&json!(false)), 0.0);
+        assert_eq!(js_number_value(&json!(true)), 1.0);
+        assert_eq!(js_number_value(&json!("0x10")), 16.0);
+        assert_eq!(js_number_value(&json!("")), 0.0);
+        assert_eq!(js_number_value(&json!([])), 0.0);
+        assert_eq!(js_number_value(&json!([1])), 1.0);
+        assert!(js_number_value(&json!({"a": 1})).is_nan());
+        assert!(js_number_value(&json!("abc")).is_nan());
+        assert_eq!(
+            js_json_parse_value(&json!("{\"a\":1}")),
+            Some(json!({"a": 1}))
+        );
+        assert_eq!(js_json_parse_value(&json!([1])), Some(json!(1)));
+        assert_eq!(js_json_parse_value(&json!([])), None);
+        assert_eq!(js_json_parse_value(&json!({"a": 1})), None);
     }
 
     #[test]

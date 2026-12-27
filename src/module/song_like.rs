@@ -11,10 +11,11 @@ fn build_data(query: &Query) -> crate::util::index::Data {
             && !matches!(v, Value::Number(n) if n.as_f64() == Some(0.0)),
         None => !matches!(query.get("like"), Some("false") | Some("0")),
     };
-    let mut data = obj(json!({
-        "like": like,
-        "trackId": query.val("id"),
-    }));
+    let mut data = obj(json!({ "like": like }));
+    // 上游 `trackId: query.id`：字段缺失是 undefined（JSON.stringify 省略），显式 null 要保留。
+    if let Some(id) = query.value("id") {
+        data.insert("trackId".into(), id);
+    }
     // 上游 `query.uid !== undefined`：显式 null 也会保留
     if let Some(uid) = query.value("uid") {
         data.insert("userid".into(), uid);
@@ -50,12 +51,14 @@ mod tests {
         q.raw_body.insert("userActionMap".into(), json!({"a": 1, "b": [2]}));
         q.raw_body.insert("sceneParams".into(), json!({"scene": "play"}));
         q.raw_body.insert("uid".into(), Value::Null);
+        q.raw_body.insert("id".into(), Value::Null);
         q.params.insert("userActionMap".into(), q.raw_body["userActionMap"].to_string());
         q.params.insert("sceneParams".into(), q.raw_body["sceneParams"].to_string());
         let data = build_data(&q);
         assert_eq!(data["userActionMap"], json!({"a": 1, "b": [2]}));
         assert_eq!(data["sceneParams"], json!({"scene": "play"}));
         assert_eq!(data["userid"], Value::Null);
+        assert_eq!(data["trackId"], Value::Null);
     }
 
     #[test]

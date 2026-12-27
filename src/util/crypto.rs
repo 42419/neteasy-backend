@@ -36,6 +36,8 @@ pub enum CryptoError {
     KeyLen(usize),
     #[error("decrypt failed")]
     Decrypt,
+    #[error("Malformed UTF-8 data")]
+    MalformedUtf8,
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("io: {0}")]
@@ -163,23 +165,33 @@ pub fn eapi_res_decrypt(body: &[u8], aeapi: bool) -> Result<serde_json::Value> {
 
 // ---------------------------------------------------------------- xeapi
 
-/// 对应 `eapiReqDecrypt`：AES-ECB 解密 EAPI_KEY 后按 `url-36cd479b6b5-data-36cd479b6b5-...` 拆分。
+const EAPI_REQ_DELIMITER: &str = "-36cd479b6b5-";
+
+/// 对应 `eapiReqDecrypt`：AES-ECB 解密 EAPI_KEY 后按
+/// `url-36cd479b6b5-data-36cd479b6b5-...` 拆分。
+///
+/// 上游用 CryptoJS `enc.Utf8.stringify` 解码，非法 UTF-8 会抛
+/// `Malformed UTF-8 data`；随后用无 `s` 标志的正则 `/(.*?)-...-(.*?)-...-(.*)/`
+/// 匹配，`.` 不跨行，因此按 JS 的行终止符逐行查找分隔符。
 pub fn eapi_req_decrypt(hex_str: &str) -> Result<serde_json::Value> {
-    // CryptoJS 遇到非法 hex / 填充 / UTF-8 时不抛异常，而是得到空文本；没有匹配到分隔符就返回 null。
     let Ok(raw) = hex::decode(hex_str) else {
         return Ok(serde_json::Value::Null);
     };
-    let Ok(plain) = aes_ecb_decrypt(EAPI_KEY, &raw) else {
-        return Ok(serde_json::Value::Null);
+    let plain = match aes_ecb_decrypt(EAPI_KEY, &raw) {
+        Ok(plain) => plain,
+        Err(CryptoError::Decrypt) => return Ok(serde_json::Value::Null),
+        Err(e) => return Err(e),
     };
-    let Ok(text) = String::from_utf8(plain) else {
-        return Ok(serde_json::Value::Null);
-    };
-    if let Some((url, rest)) = text.split_once("-36cd479b6b5-") {
-        if let Some((data, _)) = rest.split_once("-36cd479b6b5-") {
-            let value: serde_json::Value = serde_json::from_str(data)?;
-            return Ok(serde_json::json!({ "url": url, "data": value }));
-        }
+    let text = String::from_utf8(plain).map_err(|_| CryptoError::MalformedUtf8)?;
+    for line in text.split(['\n', '\r', '\u{2028}', '\u{2029}']) {
+        let Some((url, rest)) = line.split_once(EAPI_REQ_DELIMITER) else {
+            continue;
+        };
+        let Some((data, _)) = rest.split_once(EAPI_REQ_DELIMITER) else {
+            continue;
+        };
+        let value: serde_json::Value = serde_json::from_str(data)?;
+        return Ok(serde_json::json!({ "url": url, "data": value }));
     }
     Ok(serde_json::Value::Null)
 }

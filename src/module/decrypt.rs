@@ -161,6 +161,53 @@ pub async fn handle(query: Query, _request: &Request) -> AnswerResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::util::crypto::{EAPI_KEY, aes_ecb_encrypt};
+
+    fn eapi_req_hex(plain: &[u8]) -> String {
+        let raw = aes_ecb_encrypt(EAPI_KEY, plain).expect("encrypt");
+        hex::encode(raw)
+    }
+
+    async fn decrypt_query(data: String) -> crate::util::request::Answer {
+        let request = Request::new(std::env::temp_dir().join("neteasy-decrypt-test"));
+        let mut query = Query::default();
+        query.params.insert("crypto".into(), "eapi".into());
+        query.params.insert("data".into(), data);
+        handle(query, &request).await.expect("handler returns Answer")
+    }
+
+    #[tokio::test]
+    async fn eapi_req_malformed_utf8_returns_cryptojs_error() {
+        let data = eapi_req_hex(&[0xff, 0xfe, 0x80]);
+        let answer = decrypt_query(data).await;
+        assert_eq!(answer.status, 400);
+        assert_eq!(answer.body["message"], "解密失败: Malformed UTF-8 data");
+    }
+
+    #[tokio::test]
+    async fn eapi_req_regex_does_not_cross_line_terminators() {
+        let data = eapi_req_hex(
+            b"\n-36cd479b6b5-{\"a\":1}-36cd479b6b5-sign",
+        );
+        let answer = decrypt_query(data).await;
+        assert_eq!(answer.status, 200);
+        assert_eq!(answer.body["data"]["url"], "");
+        assert_eq!(answer.body["data"]["data"], json!({"a": 1}));
+
+        let data = eapi_req_hex(
+            b"a\nb-36cd479b6b5-{\"a\":1}-36cd479b6b5-sign",
+        );
+        let answer = decrypt_query(data).await;
+        assert_eq!(answer.body["data"]["url"], "b");
+        assert_eq!(answer.body["data"]["data"], json!({"a": 1}));
+
+        let data = eapi_req_hex(
+            b"x-36cd479b6b5-{\"a\":1}\n-36cd479b6b5-y",
+        );
+        let answer = decrypt_query(data).await;
+        assert_eq!(answer.status, 200);
+        assert_eq!(answer.body["data"], Value::Null);
+    }
 
     #[tokio::test]
     async fn linuxapi_invalid_hex_matches_cryptojs_empty_plaintext_error() {

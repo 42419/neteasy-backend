@@ -1,6 +1,6 @@
 //! 移植自 NeteaseCloudMusicApi 的 `module/playlist_import_name_task_create.js`。
 //! 歌单导入-元数据/文字/链接导入。
-use crate::util::index::{obj, Query};
+use crate::util::index::{js_string, obj, Query};
 use crate::util::option::create_option;
 use crate::util::request::{AnswerResult, Request};
 use serde_json::{json, Value};
@@ -73,10 +73,11 @@ fn parse_json_array(raw: &str) -> Result<Vec<Value>, crate::util::request::Answe
     }
 }
 
-pub async fn handle(query: Query, request: &Request) -> AnswerResult {
+fn build(query: &Query) -> Result<serde_json::Map<String, Value>, crate::util::request::Answer> {
     let mut data = obj(json!({ "importStarPlaylist": query.or("importStarPlaylist", json!(false)) }));
-    if let Some(local) = query.truthy("local") {
-        let arr = parse_json_array(local)?;
+    if let Some(local) = query.truthy_value("local") {
+        // 上游是 `JSON.parse(query.local)`：原生数组/对象先按 String(value) 转换。
+        let arr = parse_json_array(&js_string(&local))?;
         let mut songs = Vec::with_capacity(arr.len());
         for e in arr {
             if e.is_null() {
@@ -92,29 +93,34 @@ pub async fn handle(query: Query, request: &Request) -> AnswerResult {
         data.insert("multiSongs".into(), json!(Value::Array(songs).to_string()));
     } else {
         let playlist_name = query
-            .truthy("playlistName")
-            .map(str::to_string)
-            .unwrap_or_else(default_playlist_name);
+            .truthy_value("playlistName")
+            .unwrap_or_else(|| json!(default_playlist_name()));
         let mut songs = String::new();
-        if let Some(text) = query.truthy("text") {
+        if let Some(text) = query.truthy_value("text") {
+            let text = js_string(&text);
             let url = encode_uri(&format!("rpc://playlist/import?text={text}"));
-            songs = json!([{ "name": playlist_name, "type": "", "url": url }]).to_string();
+            songs = json!([{ "name": playlist_name.clone(), "type": "", "url": url }]).to_string();
         }
-        if let Some(link) = query.truthy("link") {
-            let arr = parse_json_array(link)?;
+        if let Some(link) = query.truthy_value("link") {
+            let arr = parse_json_array(&js_string(&link))?;
             let list: Vec<Value> = arr
                 .iter()
                 .map(|e| {
-                    let url = encode_uri(crate::util::index::js_string(e).as_str());
-                    json!({ "name": playlist_name, "type": "", "url": url })
+                    let url = encode_uri(&js_string(e));
+                    json!({ "name": playlist_name.clone(), "type": "", "url": url })
                 })
                 .collect();
             songs = Value::Array(list).to_string();
         }
-        data.insert("playlistName".into(), json!(playlist_name));
+        data.insert("playlistName".into(), playlist_name);
         data.insert("taskIdForLog".into(), json!(""));
         data.insert("songs".into(), json!(songs));
     }
+    Ok(data)
+}
+
+pub async fn handle(query: Query, request: &Request) -> AnswerResult {
+    let data = build(&query)?;
     request
         .request("/api/playlist/import/name/task/create", data, create_option(&query, ""))
         .await
@@ -164,5 +170,28 @@ mod tests {
             assert!(err.body.is_null());
         }
         assert_eq!(parse_json_array("[]").unwrap().len(), 0);
+    }
+
+    #[test]
+    fn native_array_and_object_fields_follow_js_truthiness() {
+        // local: [] 真值 → JSON.parse("") 抛错 → 404
+        let mut q = Query::default();
+        q.raw_body.insert("local".into(), json!([]));
+        assert_eq!(build(&q).unwrap_err().status, 404);
+
+        // text: [] 真值 → String([]) === ""，仍生成 rpc 链接；playlistName 保留原生类型
+        let mut q = Query::default();
+        q.raw_body.insert("text".into(), json!([]));
+        q.raw_body.insert("playlistName".into(), json!({"n": "x"}));
+        let data = build(&q).expect("text branch");
+        assert_eq!(data["playlistName"], json!({"n": "x"}));
+        let songs: Value = serde_json::from_str(data["songs"].as_str().unwrap()).unwrap();
+        assert_eq!(songs[0]["name"], json!({"n": "x"}));
+        assert_eq!(songs[0]["url"], "rpc://playlist/import?text=");
+
+        // link: {} 真值 → JSON.parse("[object Object]") 抛错 → 404
+        let mut q = Query::default();
+        q.raw_body.insert("link".into(), json!({}));
+        assert_eq!(build(&q).unwrap_err().status, 404);
     }
 }
