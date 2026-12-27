@@ -3,7 +3,7 @@
 
 正文由两部分组成：
 1. CHANGELOG.md 中对应版本章节的完整内容；
-2. 发布文件表（文件、目标平台、SHA-256），文件链接指向本 Tag 的 Release 下载地址。
+2. 发布文件表（空表头、target、SHA-256），文件链接指向本 Tag 的 Release 下载地址。
 
 脚本只依赖 Python 标准库，发布工作流和本地预演都可以直接运行。
 """
@@ -122,7 +122,7 @@ def render_release_notes(tag: str, repo: str, changelog_text: str, dist_dir: Pat
         "",
         "## 发布文件",
         "",
-        "| 文件 | 目标 | SHA-256 |",
+        "| | target | SHA-256 |",
         "| --- | --- | --- |",
     ]
 

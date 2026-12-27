@@ -4,7 +4,7 @@ name: Release
 # - 构建 Android 三个 ABI 的 JNI 动态库（直接上传 .so）
 # - 构建 Windows x64 / ARM64 与 Linux x86_64 / ARM64 独立可执行文件便携包
 # - 汇总所有产物生成 SHA256SUMS
-# - 从 CHANGELOG.md 读取对应版本说明，并自动追加“文件 / 目标 / SHA-256”发布文件表
+# - 从 CHANGELOG.md 读取对应版本说明，并自动追加“文件链接 / target / SHA-256”发布文件表
 on:
   workflow_dispatch:
   push:
