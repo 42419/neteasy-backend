@@ -1,0 +1,45 @@
+name: sync residual fix
+
+on:
+  push:
+    branches: [feat/port-remaining-apis]
+    paths:
+      - '.github/workflows/sync-residual-fix.yml'
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: feat/port-remaining-apis
+      - name: Download and verify bundle
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/issues/1/comments?per_page=100" -o /tmp/comments.json
+          URL=$(python3 -c 'import json,re; cs=json.load(open("/tmp/comments.json")); b=[c["body"] for c in cs if "SYNC_BUNDLE_POINTER:" in c["body"]][-1]; print(re.search(r"url=(\S+)", b).group(1))')
+          HASH=$(python3 -c 'import json,re; cs=json.load(open("/tmp/comments.json")); b=[c["body"] for c in cs if "SYNC_BUNDLE_POINTER:" in c["body"]][-1]; print(re.search(r"sha256=(\S+)", b).group(1))')
+          echo "Downloading $URL"
+          curl -fsSL "$URL" -o /tmp/fix.bundle
+          echo "$HASH  /tmp/fix.bundle" | sha256sum -c -
+      - name: Apply bundle and push
+        run: |
+          set +e
+          {
+            COMMIT=$(python3 -c 'import json,re; cs=json.load(open("/tmp/comments.json")); b=[c["body"] for c in cs if "SYNC_BUNDLE_POINTER:" in c["body"]][-1]; print(re.search(r"commit=(\S+)", b).group(1))')
+            git fetch /tmp/fix.bundle HEAD:refs/heads/sync-apply
+            test "$(git rev-parse refs/heads/sync-apply)" = "$COMMIT"
+            git push --force origin refs/heads/sync-apply:refs/heads/feat/port-remaining-apis
+          } > /tmp/sync.log 2>&1
+          rc=$?
+          cat /tmp/sync.log
+          if [ $rc -ne 0 ]; then
+            BODY=$(python3 -c 'import json; log=open("/tmp/sync.log", encoding="utf-8", errors="replace").read()[-3000:]; print(json.dumps({"body": "sync residual failed (log):\n```\n" + log + "\n```"}))')
+            curl -sS -X POST -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" -d "$BODY" "https://api.github.com/repos/${{ github.repository }}/issues/1/comments"
+            exit $rc
+          fi
