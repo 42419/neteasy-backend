@@ -11,7 +11,7 @@
   - `/song/url` 按请求里的 `id` 顺序排序 `data`；
   - `/song/url/v1/302` 拿到真实 URL 时返回 302（`Location` 头），拿不到时回退到 `/song/enhance/player/url/v1`；
   - `/top/list` 传 `idx` 时按上游返回 500 提示。
-- **静态检查**：`cargo fmt`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（67 个单元测试 + 8 个加密对拍测试）、`scripts/check_upstream_parity.py` 全部通过。
+- **静态检查**：`cargo fmt`、`cargo clippy --all-targets -- -D warnings`、`cargo test`（85 个单元测试 + 8 个加密对拍测试）、`scripts/check_upstream_parity.py` 全部通过。
 - **新增 200 个接口的对照**：`tests/new_module_cases.json` 保存了从上游 Node 版录制下来的 178 个新增模块的请求快照（路径、加密方式、请求参数），由单元测试自动逐项比对；反作弊 token、NCBL 加密、HTML 解析另有固定向量/结构测试。其余模块涉及文件上传、外部直连音频源或动态时间戳，已按上游源码逐行核对。
 - **游客联网抽检**：在能访问网易云服务器的环境中，对约 50 个只读路由以游客身份调用，以下接口返回业务 `code: 200`（抽查通过）：
   `/album/newest`、`/album/new`、`/album/list`、`/album/list/style`、`/artist/album`、`/artist/list`、`/artist/songs`、`/artist/detail/dynamic`、`/artist/fans`、`/artist/follow/count`、`/artist/mv`、`/artists`、`/comment/hot`、`/comment/playlist`、`/comment/dj`、`/comment/mv`、`/comment/video`、`/comment/default/text`、`/comment/hotwall/square/info`、`/mv/all`、`/mv/first`、`/mv/exclusive/rcmd`、`/mv/detail/info`、`/personalized/mv`、`/personalized/privatecontent`、`/personalized/privatecontent/list`、`/playlist/category/list`、`/playlist/detail/dynamic`、`/playlist/detail/rcmd/get`、`/playlist/highquality/tags`、`/song/url`、`/song/download/url`、`/song/music/detail`、`/song/simi/get`、`/song/copyright/rcmd`、`/song/url/ncmget`、`/search/suggest/pc`、`/search/hot/ids`、`/style/album`、`/top/album`、`/toplist/detail`、`/toplist/detail/v2`、`/related/allvideo`。
