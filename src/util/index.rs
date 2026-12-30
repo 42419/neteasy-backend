@@ -232,7 +232,7 @@ pub fn js_number_to_string(n: f64) -> String {
         };
     }
     let abs = n.abs();
-    if abs >= 1e21 || abs < 1e-6 {
+    if !(1e-6..1e21).contains(&abs) {
         let debug = format!("{n:?}");
         if let Some((mantissa, exp)) = debug.split_once('e') {
             if let Ok(exp_i) = exp.parse::<i32>() {
